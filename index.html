@@ -936,6 +936,7 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-outline" id="btnChangeInvPin">تغيير الباسورد</button>
             <button class="btn btn-danger" id="btnLockInventory">قفل المخزن 🔒</button>
+            <button class="btn btn-amber" id="btnOpenCustomSticker">استيكر حر</button>
             <button class="btn btn-outline" id="btnPrintAllBarcodes">طباعة باركود جماعي</button>
             <button class="btn btn-primary" id="btnAddProduct">+ إضافة صنف جديد</button>
           </div>
@@ -1254,6 +1255,75 @@
       <div class="modal-footer">
         <button class="btn btn-outline" data-close="barcodeModal">إلغاء</button>
         <button class="btn btn-primary" id="btnDoPrintBarcode">طباعة على Xprinter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM FREE STICKER MODAL -->
+  <div class="modal-backdrop" id="customStickerModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>طباعة استيكر حر (لأي محل أو غرض)</h3>
+        <button class="modal-close" data-close="customStickerModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12px;color:var(--muted);">منفصل تماماً عن مخزنك وحساباتك — اكتب أي بيانات واطبع مباشرة على Xprinter.</p>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="csTopTitle">اسم المحل / العنوان فوق (اختياري)</label>
+            <input type="text" id="csTopTitle" class="input" placeholder="مثال: محل النور — أو سيبه فاضي" />
+          </div>
+          <div class="form-group full">
+            <label for="csMainLine">النص الرئيسي (اسم المنتج أو البيان)</label>
+            <input type="text" id="csMainLine" class="input" placeholder="مثال: شاحن أصلي / بن محوج / عرض خاص" />
+          </div>
+          <div class="form-group full">
+            <label for="csSubLine">سطر إضافي (اختياري — رقم تليفون أو ملاحظة)</label>
+            <input type="text" id="csSubLine" class="input" placeholder="مثال: 010xxxxxxxx أو قابل للكسر" />
+          </div>
+          <div class="form-group">
+            <label for="csCode">كود / باركود (اختياري)</label>
+            <input type="text" id="csCode" class="input" placeholder="سيبه فاضي لو مش عايز باركود" />
+          </div>
+          <div class="form-group">
+            <label for="csPrice">السعر / نص أسفل يمين (اختياري)</label>
+            <input type="text" id="csPrice" class="input" placeholder="مثال: 250 ج.م أو 250 EGP" />
+          </div>
+          <div class="form-group">
+            <label for="csSize">مقاس الاستيكر</label>
+            <select id="csSize" class="select">
+              <option value="38x25">38 × 25 مم</option>
+              <option value="40x30" selected>40 × 30 مم</option>
+              <option value="50x25">50 × 25 مم</option>
+              <option value="50x30">50 × 30 مم</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="csCopies">عدد النسخ</label>
+            <input type="number" id="csCopies" class="input" min="1" max="500" value="10" />
+          </div>
+          <div class="form-group full">
+            <label for="csRotate">اتجاه الطباعة على Xprinter</label>
+            <select id="csRotate" class="select">
+              <option value="0">عادي (0°)</option>
+              <option value="90">تدوير 90° يمين (بالعرض)</option>
+              <option value="-90">تدوير 90° شمال (بالعرض معكوس)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sticker-stage">
+          <div id="customStickerPreview" class="sticker-label"></div>
+        </div>
+
+        <div style="font-size:11.5px;color:var(--muted);text-align:center;">
+          في نافذة الطباعة: <strong>Xprinter XP-246B</strong> • الهوامش <strong>None</strong> • اقفل <strong>Headers and footers</strong>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="btnClearCustomSticker">مسح الخانات</button>
+        <button class="btn btn-outline" data-close="customStickerModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnDoPrintCustomSticker">طباعة على Xprinter</button>
       </div>
     </div>
   </div>
@@ -2270,6 +2340,94 @@
         window.print();
       }
 
+      // Custom Free Sticker (completely independent of inventory/sales/Firebase)
+      function buildCustomStickerHtml(opts, forPrint) {
+        const [wMm, hMm] = opts.size.split('x').map(Number);
+        const barH = hMm <= 25 ? 28 : 34;
+        const hasBarcode = !!(opts.code && /^[ -~]+$/.test(opts.code));
+        const svg = hasBarcode ? generateCode128BSvg(opts.code, barH) : '';
+        const style = forPrint
+          ? `width:${wMm}mm;height:${hMm}mm;`
+          : `width:${wMm * 4.5}px;height:${hMm * 4.5}px;`;
+        const maxBarH = hMm <= 25 ? '30%' : '36%';
+        const hasBottom = !!(opts.code || opts.price);
+        return `
+          <div class="${forPrint ? 'print-sticker' : ''}" style="${style}${forPrint ? '' : 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;'}">
+            ${opts.topTitle ? `<div style="flex:0 0 auto;font-size:${forPrint ? '6.5pt' : '10px'};font-weight:800;line-height:1.1;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${escapeHtml(opts.topTitle)}</div>` : ''}
+            ${opts.mainLine ? `<div style="flex:0 0 auto;font-size:${forPrint ? (hasBarcode ? '7pt' : '9pt') : (hasBarcode ? '11.5px' : '14px')};font-weight:800;line-height:1.2;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:${hasBarcode ? 'nowrap' : 'normal'};word-break:break-word;">${escapeHtml(opts.mainLine)}</div>` : ''}
+            ${opts.subLine ? `<div style="flex:0 0 auto;font-size:${forPrint ? '6.5pt' : '10px'};font-weight:700;line-height:1.15;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:auto;">${escapeHtml(opts.subLine)}</div>` : ''}
+            ${hasBarcode ? `<div style="flex:0 1 ${maxBarH};width:94%;max-height:${maxBarH};min-height:0;margin:1px 0;display:flex;align-items:center;justify-content:center;overflow:hidden;">${svg.replace('<svg ', '<svg style="width:100%;height:auto;max-height:100%;display:block;" ')}</div>` : ''}
+            ${hasBottom ? `<div style="flex:0 0 auto;display:flex;justify-content:${opts.code && opts.price ? 'space-between' : 'center'};width:92%;font-size:${forPrint ? '7.5pt' : '11.5px'};font-weight:800;line-height:1.1;">
+              ${opts.code ? `<span style="font-family:monospace;direction:ltr;">${escapeHtml(opts.code)}</span>` : ''}
+              ${opts.price ? `<span>${escapeHtml(opts.price)}</span>` : ''}
+            </div>` : ''}
+          </div>`;
+      }
+
+      function readCustomStickerOpts() {
+        return {
+          topTitle: document.getElementById('csTopTitle').value.trim(),
+          mainLine: document.getElementById('csMainLine').value.trim(),
+          subLine: document.getElementById('csSubLine').value.trim(),
+          code: document.getElementById('csCode').value.trim(),
+          price: document.getElementById('csPrice').value.trim(),
+          size: document.getElementById('csSize').value || '40x30',
+          rotate: document.getElementById('csRotate').value || '0',
+          copies: Math.max(1, Math.min(500, parseInt(document.getElementById('csCopies').value, 10) || 1))
+        };
+      }
+
+      function updateCustomStickerPreview() {
+        const opts = readCustomStickerOpts();
+        const [wMm, hMm] = opts.size.split('x').map(Number);
+        const preview = document.getElementById('customStickerPreview');
+        if (!preview) return;
+        preview.style.width = (wMm * 5.2) + 'px';
+        preview.style.height = (hMm * 5.2) + 'px';
+        const sample = (opts.topTitle || opts.mainLine || opts.subLine || opts.code || opts.price)
+          ? opts
+          : { ...opts, topTitle: 'اسم المحل', mainLine: 'اكتب النص هنا', price: '100 ج.م' };
+        preview.innerHTML = buildCustomStickerHtml(sample, false);
+      }
+
+      function openCustomStickerModal() {
+        updateCustomStickerPreview();
+        openModal('customStickerModal');
+        setTimeout(() => document.getElementById('csTopTitle').focus(), 80);
+      }
+
+      function doPrintCustomSticker() {
+        const opts = readCustomStickerOpts();
+        if (!opts.topTitle && !opts.mainLine && !opts.subLine && !opts.code && !opts.price) {
+          showToast('اكتب أي نص أو كود أو سعر الأول.', 'error');
+          return;
+        }
+        const [wMm, hMm] = opts.size.split('x').map(Number);
+        const isRot = (opts.rotate === '90' || opts.rotate === '-90');
+        const pageW = isRot ? hMm : wMm;
+        const pageH = isRot ? wMm : hMm;
+
+        let styleTag = document.getElementById('dynamicPrintPageStyle');
+        if (!styleTag) {
+          styleTag = document.createElement('style');
+          styleTag.id = 'dynamicPrintPageStyle';
+          document.head.appendChild(styleTag);
+        }
+        styleTag.textContent = `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0 !important; } }`;
+
+        let html = '';
+        for (let i = 0; i < opts.copies; i++) {
+          const inner = buildCustomStickerHtml(opts, true);
+          if (isRot) {
+            html += `<div class="print-sticker" style="width:${pageW}mm;height:${pageH}mm;position:relative;overflow:hidden;padding:0;"><div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(${opts.rotate}deg);width:${wMm}mm;height:${hMm}mm;display:flex;align-items:center;justify-content:center;">${inner.replace('class="print-sticker"', '')}</div></div>`;
+          } else {
+            html += inner;
+          }
+        }
+        document.getElementById('printArea').innerHTML = html;
+        window.print();
+      }
+
       // Scanner / Code entry
       function handleBarcodeSubmit() {
         const input = document.getElementById('posBarcodeInput');
@@ -2654,6 +2812,17 @@
         if (e.key === 'Enter') verifyInventoryPin();
       });
       document.getElementById('btnSaveNewPin').addEventListener('click', saveNewInventoryPin);
+      document.getElementById('btnOpenCustomSticker').addEventListener('click', openCustomStickerModal);
+      ['csTopTitle', 'csMainLine', 'csSubLine', 'csCode', 'csPrice', 'csSize'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateCustomStickerPreview);
+        document.getElementById(id).addEventListener('change', updateCustomStickerPreview);
+      });
+      document.getElementById('btnClearCustomSticker').addEventListener('click', () => {
+        ['csTopTitle', 'csMainLine', 'csSubLine', 'csCode', 'csPrice'].forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('csCopies').value = 10;
+        updateCustomStickerPreview();
+      });
+      document.getElementById('btnDoPrintCustomSticker').addEventListener('click', doPrintCustomSticker);
       document.getElementById('btnPrintAllBarcodes').addEventListener('click', () => openBarcodeModal(state.products));
       document.getElementById('btnGenCode').addEventListener('click', () => {
         document.getElementById('prodCode').value = generateUniqueCode();

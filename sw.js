@@ -1,4 +1,4 @@
-const CACHE_NAME = 'screen-zone-v1';
+const CACHE_NAME = 'screen-zone-v2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

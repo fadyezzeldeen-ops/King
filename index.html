@@ -1418,7 +1418,7 @@
         };
         clearTimeout(lastWriteTimer);
         if (forceImmediate) doPush();
-        else lastWriteTimer = setTimeout(doPush, 120);
+        else lastWriteTimer = setTimeout(doPush, 30);
       }
 
       function initCloudSync() {
@@ -1441,9 +1441,8 @@
             }
             const data = snap.data();
             if (!data || !Array.isArray(data.products) || !Array.isArray(data.sales)) return;
-            const localUpdated = Number(state.updatedAt) || 0;
-            const remoteUpdated = Number(data.updatedAt) || 0;
-            if (remoteUpdated >= localUpdated || !state.products.length) {
+            // Always accept the authoritative Firestore document so laptop/phone clock differences never block sync
+            if (!snap.metadata.hasPendingWrites) {
               isApplyingRemote = true;
               state = {
                 products: data.products,
@@ -1451,7 +1450,7 @@
                 expenses: Array.isArray(data.expenses) ? data.expenses : [],
                 isDemo: !!data.isDemo,
                 inventoryPin: (typeof data.inventoryPin === 'string' && data.inventoryPin.length > 0) ? data.inventoryPin : (state.inventoryPin || '1234'),
-                updatedAt: remoteUpdated || Date.now()
+                updatedAt: Number(data.updatedAt) || Date.now()
               };
               try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
               renderAll();

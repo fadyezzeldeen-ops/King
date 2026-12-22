@@ -1,5 +1,6 @@
-const CACHE_NAME = 'screen-zone-v7';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'screen-zone-v12';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable.png',
+  ...['app','firestore','auth'].map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}-compat.js`)];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,7 +21,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin && url.hostname !== 'www.gstatic.com') return;
   event.respondWith(
     fetch(event.request)
       .then((res) => {

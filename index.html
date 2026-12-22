@@ -8,11 +8,12 @@
   <meta name="apple-mobile-web-app-title" content="سكرين زون" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
   <title>سكرين زون — سيستم الكشك (سحابي + أوفلاين)</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -787,6 +788,19 @@
       }
       .print-sticker svg { width: 96%; height: auto; display: block; }
     }
+  
+    .more summary { list-style:none; cursor:pointer; padding:4px 14px; border:1px solid var(--border); border-radius:8px; font-weight:800; }
+    .more[open] .actions-cell { margin-top:6px; }
+    .two-col > * { min-width:0; }
+    .discount-row > * { min-width:0; }
+    #goBill { display:none; }
+    @media (max-width: 700px) {
+      body { padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+      #toast { bottom:calc(125px + env(safe-area-inset-bottom, 0px)) !important; }
+      .nav-tabs { position:fixed; bottom:0; right:0; left:0; z-index:45; background:#0f172a; flex-wrap:nowrap; overflow-x:auto; padding:8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+      .tab-btn { white-space:nowrap; flex:1 0 auto; justify-content:center; }
+      #goBill.show { display:block; position:fixed; bottom:calc(60px + env(safe-area-inset-bottom, 0px)); right:12px; left:12px; z-index:44; padding:13px; font-size:15px; }
+    }
   </style>
 </head>
 <body>
@@ -794,11 +808,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          </svg>
+        <div class="brand-icon" aria-hidden="true"><img src="icon-192.png" alt="" style="width:100%;height:100%;border-radius:9px;">
         </div>
         <div>
           <h1 id="headerShopTitle">سكرين <span>زون</span></h1>
@@ -1122,7 +1132,7 @@
           <div class="guide-box">
             <h4>إزاي تحفظه وتستخدمه على اللابتوب؟</h4>
             <ol>
-              <li>احفظ ملف <strong>screen_zone_pos.html</strong> على سطح المكتب (Desktop).</li>
+              <li>احفظ ملف <strong>index.html</strong> على سطح المكتب (Desktop).</li>
               <li>افتحه بـ Chrome أو Edge (هيشتغل من غير نت نهائياً).</li>
               <li>اضغط من المتصفح: <strong>إشارة النجمة / تثبيت كتطبيق (Create Shortcut)</strong> عشان تفتحه كبرنامج مستقل.</li>
               <li>لما توصّل طابعة <strong>Xprinter (XP)</strong> أو مسدس الباركود USB، هيشتغلوا معاه مباشرة.</li>
@@ -1132,7 +1142,7 @@
           <div class="guide-box">
             <h4>إزاي تستخدمه على الموبايل؟</h4>
             <ol>
-              <li>ابعت لنفسك نفس ملف <strong>screen_zone_pos.html</strong> على واتساب أو تليجرام واحفظه في الملفات (Files / Downloads).</li>
+              <li>ابعت لنفسك نفس ملف <strong>index.html</strong> على واتساب أو تليجرام واحفظه في الملفات (Files / Downloads).</li>
               <li>افتحه بمتصفح <strong>Chrome</strong> على أندرويد (أو Safari على آيفون).</li>
               <li>اعمل <strong>إضافة للشاشة الرئيسية (Add to Home Screen)</strong> عشان يبقى زي التطبيق قدامك.</li>
             </ol>
@@ -1151,6 +1161,7 @@
     </section>
 
   </main>
+  <button id="goBill" class="btn btn-green"></button>
 
   <!-- PRODUCT MODAL -->
   <div class="modal-backdrop" id="productModal">
@@ -1458,11 +1469,10 @@
       };
       let cloudDoc = null;
       let monthsCol = null;
-      let isApplyingRemote = false;
-      let lastWriteTimer = null;
-      let dirtyMonths = new Set();
-      let dirtyMain = false;
-      let remoteMonthsMap = {}; // { 'YYYY-MM': { sales: [], expenses: [] } }
+      
+      
+      
+      
 
       function getMonthKey(iso) {
         const d = iso ? new Date(iso) : new Date();
@@ -1484,20 +1494,6 @@
         return map;
       }
 
-      function rebuildSalesExpensesFromMonths() {
-        const allSales = [];
-        const allExp = [];
-        Object.keys(remoteMonthsMap).sort().reverse().forEach(k => {
-          const m = remoteMonthsMap[k];
-          if (m && Array.isArray(m.sales)) allSales.push(...m.sales);
-          if (m && Array.isArray(m.expenses)) allExp.push(...m.expenses);
-        });
-        allSales.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        allExp.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        state.sales = allSales;
-        state.expenses = allExp;
-      }
-
       function setSyncStatus(color, text) {
         const dot = document.getElementById('syncDot');
         const lbl = document.getElementById('syncStatusText');
@@ -1505,152 +1501,155 @@
         if (lbl) lbl.textContent = text;
       }
 
-      function pushStateToCloud(forceImmediate, onlyMonthKeys) {
-        if (!cloudDoc || !monthsCol || isApplyingRemote) return;
-        dirtyMain = true;
-        if (Array.isArray(onlyMonthKeys) && onlyMonthKeys.length) {
-          onlyMonthKeys.forEach(k => { if (k) dirtyMonths.add(k); });
-        } else {
-          // Determine all month keys touched by current state + previously synced months
-          const grouped = groupByMonth(state.sales, state.expenses);
-          Object.keys(grouped).forEach(k => dirtyMonths.add(k));
-          Object.keys(remoteMonthsMap).forEach(k => dirtyMonths.add(k));
-        }
+      const BASE_KEY = STORAGE_KEY + '_base';
+      const clone = (o) => JSON.parse(JSON.stringify(o));
+      let base = null, ready = false, monthsStarted = false, migrating = false;
 
-        const doPush = () => {
-          const sendMain = dirtyMain;
-          const monthsToSend = Array.from(dirtyMonths);
-          dirtyMain = false;
-          dirtyMonths.clear();
-          const nowTs = Date.now();
-          const grouped = groupByMonth(state.sales, state.expenses);
-          setSyncStatus('#f59e0b', 'جاري المزامنة...');
+      function storeLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          localStorage.setItem(BASE_KEY, JSON.stringify(base));
+        } catch (e) { showToast('تنبيه: تعذّر الحفظ، صدّر نسخة احتياطية فوراً.', 'error'); }
+      }
 
-          const promises = [];
-          if (sendMain) {
-            promises.push(cloudDoc.set({
-              products: state.products || [],
-              isDemo: !!state.isDemo,
-              inventoryPin: state.inventoryPin || '1234',
-              schemaVersion: 2,
-              updatedAt: nowTs
-            }));
-          }
-          monthsToSend.forEach(mk => {
-            const bucket = grouped[mk] || { sales: [], expenses: [] };
-            remoteMonthsMap[mk] = { sales: bucket.sales, expenses: bucket.expenses };
-            promises.push(monthsCol.doc(mk).set({
-              monthKey: mk,
-              sales: bucket.sales,
-              expenses: bucket.expenses,
-              updatedAt: nowTs
-            }));
+      // بيبعت الفرق بس (اللي اتغير على الجهاز ده) مش البيانات كلها
+      function flush() {
+        if (!ready) return false;
+        const FV = firebase.firestore.FieldValue;
+        const batch = cloudDoc.firestore.batch();
+        const main = {}, months = {};
+        const oldP = new Map(base.products.map(p => [p.id, p]));
+        state.products.forEach(p => {
+          const o = oldP.get(p.id);
+          oldP.delete(p.id);
+          if (!o) { main['productsMap.' + p.id] = p; return; }
+          Object.keys(p).forEach(f => {
+            if (p[f] === o[f]) return;
+            main['productsMap.' + p.id + '.' + f] = f === 'qty' ? FV.increment(Number(p.qty) - Number(o.qty)) : p[f];
           });
+        });
+        oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
+        if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
+        ['sales', 'expenses'].forEach(type => {
+          const before = new Set(base[type].map(x => x.id));
+          const after = new Set(state[type].map(x => x.id));
+          const add = (x, op) => {
+            const m = months[getMonthKey(x.date)] = months[getMonthKey(x.date)] || {};
+            const t = m[type] = m[type] || { union: [], remove: [] };
+            t[op].push(x);
+          };
+          state[type].filter(x => !before.has(x.id)).forEach(x => add(x, 'union'));
+          base[type].filter(x => !after.has(x.id)).forEach(x => add(x, 'remove'));
+        });
+        if (!Object.keys(main).length && !Object.keys(months).length) return false;
+        if (Object.keys(main).length) batch.update(cloudDoc, main);
+        Object.keys(months).forEach(mk => {
+          ['union', 'remove'].forEach(op => {
+            const data = {};
+            Object.keys(months[mk]).forEach(type => {
+              const list = months[mk][type][op];
+              if (list.length) data[type] = op === 'union' ? FV.arrayUnion(...list) : FV.arrayRemove(...list);
+            });
+            if (Object.keys(data).length) batch.set(monthsCol.doc(mk), data, { merge: true });
+          });
+        });
+        base = clone(state);
+        storeLocal();
+        setSyncStatus('#f59e0b', 'جاري المزامنة...');
+        batch.commit()
+          .then(() => setSyncStatus('#34d399', 'متزامن لايف ☁️'))
+          .catch(() => setSyncStatus('#ef4444', 'المزامنة فشلت: خد نسخة JSON وراجع الـ Rules'));
+        return true;
+      }
 
-          Promise.all(promises).then(() => {
-            setSyncStatus('#34d399', 'متزامن لايف ☁️ • أرشفة شهرية');
-          }).catch((err) => {
-            if (err && (err.code === 'permission-denied' || err.code === 'failed-precondition')) {
-              setSyncStatus('#ef4444', 'حدّث قواعد Rules في Firebase');
-            } else {
-              setSyncStatus('#f59e0b', 'محفوظ محلياً (هيزامن لما النت يرجع)');
+      function applyRemote() {
+        base = clone(state);
+        storeLocal();
+        renderAll();
+        setSyncStatus('#34d399', 'متزامن لايف ☁️');
+      }
+
+      const toMap = (list) => Object.fromEntries((list || []).map(p => [p.id, p]));
+      const onSyncError = () => setSyncStatus('#ef4444', 'مشكلة مزامنة: راجع تسجيل الدخول والـ Rules');
+
+      function startMonths() {
+        if (monthsStarted) return;
+        monthsStarted = true;
+        monthsCol.onSnapshot(q => {
+          if (q.empty && q.metadata.fromCache) return;
+          const sales = [], expenses = [];
+          q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); });
+          const newest = (a, b) => new Date(b.date) - new Date(a.date);
+          state.sales = sales.sort(newest);
+          state.expenses = expenses.sort(newest);
+          applyRemote();
+        }, onSyncError);
+      }
+
+      function listen() {
+        cloudDoc.onSnapshot({ includeMetadataChanges: true }, snap => {
+          const data = snap.exists ? snap.data() : null;
+          if (data && data.productsMap) {
+            if (!ready) {
+              if (state.isDemo) base = clone(state);
+              ready = true;
+              if (flush()) { startMonths(); return; }
             }
-          });
-        };
-
-        clearTimeout(lastWriteTimer);
-        if (forceImmediate) doPush();
-        else lastWriteTimer = setTimeout(doPush, 30);
+            state.products = Object.values(data.productsMap).filter(p => p && p.id)
+              .sort((a, b) => String(a.code).localeCompare(String(b.code), 'en', { numeric: true }));
+            state.inventoryPin = data.inventoryPin || '1234';
+            state.isDemo = false;
+            applyRemote();
+            startMonths();
+          } else if (!snap.metadata.fromCache && !migrating) {
+            // ترحيل لمرة واحدة للشكل الجديد (محتاج نت)
+            migrating = true;
+            cloudDoc.firestore.runTransaction(async tx => {
+              const cur = await tx.get(cloudDoc);
+              const d = cur.exists ? cur.data() : null;
+              if (d && d.productsMap) return;
+              const local = state.isDemo ? [] : state.products;
+              tx.set(cloudDoc, {
+                productsMap: toMap(d ? d.products : local),
+                inventoryPin: (d && d.inventoryPin) || state.inventoryPin || '1234',
+                schemaVersion: 3
+              });
+              // بيانات قديمة جدًا كانت جوه المستند الرئيسي، أو أول تشغيل للسحابة
+              const g = groupByMonth(d ? d.sales : (state.isDemo ? [] : state.sales), d ? d.expenses : (state.isDemo ? [] : state.expenses));
+              Object.keys(g).forEach(mk => {
+                const data = {};
+                if (g[mk].sales.length) data.sales = firebase.firestore.FieldValue.arrayUnion(...g[mk].sales);
+                if (g[mk].expenses.length) data.expenses = firebase.firestore.FieldValue.arrayUnion(...g[mk].expenses);
+                tx.set(monthsCol.doc(mk), data, { merge: true });
+              });
+            }).then(() => { base = clone(state); }).catch(onSyncError).finally(() => { migrating = false; });
+          }
+        }, onSyncError);
       }
 
       function initCloudSync() {
-        if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore) {
+        if (typeof firebase === 'undefined' || !firebase.firestore || !firebase.auth) {
           setSyncStatus('#f59e0b', 'أوفلاين (محفوظ على الجهاز)');
           return;
         }
-        try {
-          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-          const db = firebase.firestore();
-          db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-          cloudDoc = db.collection('stores').doc('screen-zone-main');
-          monthsCol = cloudDoc.collection('months');
-
-          // 1) Main store document (products, PIN, settings)
-          cloudDoc.onSnapshot({ includeMetadataChanges: false }, (snap) => {
-            if (!snap.exists) {
-              pushStateToCloud(true);
-              return;
-            }
-            const data = snap.data();
-            if (!data || !Array.isArray(data.products)) return;
-            if (!snap.metadata.hasPendingWrites) {
-              isApplyingRemote = true;
-              state.products = data.products;
-              state.isDemo = !!data.isDemo;
-              if (typeof data.inventoryPin === 'string' && data.inventoryPin.length > 0) {
-                state.inventoryPin = data.inventoryPin;
-              }
-              state.updatedAt = Number(data.updatedAt) || Date.now();
-              // One-time automatic migration from v1 (sales/expenses inline inside main doc) -> v2 (monthly docs)
-              if (data.schemaVersion !== 2 && (Array.isArray(data.sales) && data.sales.length || Array.isArray(data.expenses) && data.expenses.length)) {
-                const legacyGrouped = groupByMonth(data.sales || [], data.expenses || []);
-                Object.keys(legacyGrouped).forEach(mk => {
-                  remoteMonthsMap[mk] = legacyGrouped[mk];
-                });
-                rebuildSalesExpensesFromMonths();
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-                renderAll();
-                isApplyingRemote = false;
-                // Push migrated data into monthly subcollection & mark schemaVersion=2
-                pushStateToCloud(true, Object.keys(legacyGrouped));
-                return;
-              }
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-              renderAll();
-              isApplyingRemote = false;
-            }
-            setSyncStatus('#34d399', 'متزامن لايف ☁️ • أرشفة شهرية');
-          }, (err) => {
-            if (err && err.code === 'permission-denied') {
-              setSyncStatus('#ef4444', 'محتاج تحديث قواعد Rules');
-            } else {
-              setSyncStatus('#f59e0b', 'أوفلاين (محفوظ على الجهاز)');
-            }
-          });
-
-          // 2) Monthly subcollection (sales & expenses split per YYYY-MM — no 1MB ceiling)
-          monthsCol.onSnapshot({ includeMetadataChanges: false }, (querySnap) => {
-            if (querySnap.metadata && querySnap.metadata.hasPendingWrites) return;
-            const nextMap = {};
-            querySnap.forEach(doc => {
-              const d = doc.data();
-              if (d) {
-                nextMap[doc.id] = {
-                  sales: Array.isArray(d.sales) ? d.sales : [],
-                  expenses: Array.isArray(d.expenses) ? d.expenses : []
-                };
-              }
-            });
-            // Keep existing local data untouched only if cloud months collection is completely empty on first launch
-            if (!Object.keys(nextMap).length && (state.sales.length || state.expenses.length)) {
-              pushStateToCloud(true);
-              return;
-            }
-            isApplyingRemote = true;
-            remoteMonthsMap = nextMap;
-            rebuildSalesExpensesFromMonths();
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-            renderAll();
-            isApplyingRemote = false;
-            setSyncStatus('#34d399', 'متزامن لايف ☁️ • أرشفة شهرية');
-          }, (err) => {
-            if (err && err.code === 'permission-denied') {
-              setSyncStatus('#ef4444', 'حدّث قواعد Rules للمجلدات الشهرية');
-            }
-          });
-        } catch (e) {
-          setSyncStatus('#f59e0b', 'أوفلاين (محفوظ على الجهاز)');
-        }
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        const db = firebase.firestore();
+        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        cloudDoc = db.collection('stores').doc('screen-zone-main');
+        monthsCol = cloudDoc.collection('months');
+        const label = document.getElementById('syncStatusText');
+        let started = false;
+        firebase.auth().onAuthStateChanged(user => {
+          if (user) { if (!started) { started = true; listen(); } return; }
+          setSyncStatus('#ef4444', 'اضغط هنا لتسجيل الدخول للمزامنة');
+          label.style.cursor = 'pointer';
+          label.onclick = () => {
+            const email = prompt('الإيميل:');
+            const pass = email && prompt('الباسورد:');
+            if (pass) firebase.auth().signInWithEmailAndPassword(email.trim(), pass)
+              .catch(() => showToast('الإيميل أو الباسورد غلط، أو مفيش نت.', 'error'));
+          };
+        });
       }
 
       // ISO/IEC 15417 Code 128 Patterns (0..106)
@@ -1755,7 +1754,7 @@
         } catch (e) {
           showToast('تنبيه: تعذّر الحفظ التلقائي، صدّر نسخة احتياطية فوراً.', 'error');
         }
-        pushStateToCloud(false);
+        flush();
       }
 
       function beep(ok) {
@@ -1923,21 +1922,21 @@
         const totalPotentialSale = state.products.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.sale) || 0), 0);
         const lowStockItems = state.products.filter(p => Number(p.qty) <= Number(p.minQty));
 
-        const totalSalesRev = state.sales.reduce((s, x) => s + (Number(x.total) || 0), 0);
-        const grossProfit = state.sales.reduce((s, x) => s + (Number(x.profit) || 0), 0);
-        const totalExpenses = state.expenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const totalSalesRev = filterByDate(state.sales, 'today').reduce((s, x) => s + (Number(x.total) || 0), 0);
+        const grossProfit = filterByDate(state.sales, 'today').reduce((s, x) => s + (Number(x.profit) || 0), 0);
+        const totalExpenses = filterByDate(state.expenses, 'today').reduce((s, x) => s + (Number(x.amount) || 0), 0);
         const netProfit = grossProfit - totalExpenses;
 
         document.getElementById('dashboardKpis').innerHTML = `
           <div class="kpi-card green">
-            <div class="kpi-label">صافي المكسب الحقيقي</div>
+            <div class="kpi-label">صافي مكسب النهارده</div>
             <div class="kpi-value">${fmtMoney(netProfit)}</div>
             <div class="kpi-sub">ربح بيع ${fmtMoney(grossProfit)} − مصروفات ${fmtMoney(totalExpenses)}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">إجمالي المبيعات</div>
+            <div class="kpi-label">مبيعات النهارده</div>
             <div class="kpi-value">${fmtMoney(totalSalesRev)}</div>
-            <div class="kpi-sub">${state.sales.length} عملية بيع</div>
+            <div class="kpi-sub">${filterByDate(state.sales, 'today').length} عملية بيع</div>
           </div>
           <div class="kpi-card dark">
             <div class="kpi-label">قيمة المتبقي (جملة)</div>
@@ -2079,8 +2078,15 @@
         document.getElementById('basketDiscountAmt').textContent = '- ' + fmtMoney(t.discountAmt);
         document.getElementById('basketQtyCost').textContent = `${t.totalQty} قطعة`;
         document.getElementById('basketTotal').textContent = fmtMoney(t.netTotal);
+        updateBillButton();
       }
 
+      function updateBillButton() {
+        const b = document.getElementById('goBill');
+        const t = calcBasketTotals();
+        b.textContent = `الفاتورة: ${fmtMoney(t.netTotal)} (${t.totalQty} قطعة)`;
+        b.classList.toggle('show', basket.length > 0 && document.getElementById('tab-pos').classList.contains('active'));
+      }
       function renderInventory() {
         const catSelect = document.getElementById('invCategory');
         const curCat = catSelect.value || 'all';
@@ -2129,13 +2135,13 @@
               <td><span class="badge ${badgeCls}">${qty === 0 ? 'خلص' : qty + ' قطعة'}</span></td>
               <td>${fmtMoney(qty * w)}</td>
               <td>
-                <div class="actions-cell">
+                <details class="more"><summary>⋯</summary><div class="actions-cell">
                   <button class="btn btn-sm btn-primary" data-print-bc="${escapeHtml(p.id)}">باركود</button>
                   <button class="btn btn-sm btn-green" data-quick-sell="${escapeHtml(p.id)}" ${qty === 0 ? 'disabled style="opacity:.4;cursor:not-allowed;"' : ''}>بيع 1</button>
                   <button class="btn btn-sm btn-outline" data-restock="${escapeHtml(p.id)}">تزويد</button>
                   <button class="btn btn-sm btn-outline" data-edit-prod="${escapeHtml(p.id)}">تعديل</button>
                   <button class="btn btn-sm btn-danger" data-del-prod="${escapeHtml(p.id)}">حذف</button>
-                </div>
+                </div></details>
               </td>
             </tr>`;
         }).join('');
@@ -2512,6 +2518,10 @@
           return;
         }
 
+        if (state.products.some(x => x.id !== id && String(x.code || '').trim().toLowerCase() === code.toLowerCase())) {
+          showToast('الكود ده متسجل لصنف تاني.', 'error');
+          return;
+        }
         if (id) {
           const p = state.products.find(x => x.id === id);
           if (p) {
@@ -2636,9 +2646,12 @@
         if (idx === -1) return;
         const s = state.sales[idx];
         askConfirm('تأكيد المرتجع', `هيتم إلغاء بيع "${s.name} × ${s.qty}" وإرجاع الكمية للمخزن. متأكد؟`, () => {
+          if (!state.sales.some(x => x.id === saleId)) return;
           const p = state.products.find(x => x.id === s.productId);
           if (p) p.qty = (Number(p.qty) || 0) + Number(s.qty);
-          state.sales.splice(idx, 1);
+          const i = state.sales.findIndex(x => x.id === saleId);
+          if (i === -1) return;
+          state.sales.splice(i, 1);
           saveState();
           renderAll();
           showToast('تم المرتجع وإرجاع الكمية للمخزن.', 'success');
@@ -2754,7 +2767,7 @@
           if (p) openBarcodeModal([p]);
         }
         if (target.dataset.editProd) openEditProductModal(target.dataset.editProd);
-        if (target.dataset.restock) openRestockModal(target.dataset.restock);
+        if (target.dataset.restock) { const rid = target.dataset.restock; requireInventoryAccess(() => openRestockModal(rid)); }
         if (target.dataset.quickSell) quickSellOne(target.dataset.quickSell);
         if (target.dataset.refundSale) refundSale(target.dataset.refundSale);
         if (target.dataset.delExp) {
@@ -2861,7 +2874,7 @@
         showToast('تم تحميل ملف النسخة الاحتياطية.', 'success');
       });
 
-      document.getElementById('btnImportJson').addEventListener('click', () => document.getElementById('importJsonFile').click());
+      document.getElementById('btnImportJson').addEventListener('click', () => requireInventoryAccess(() => document.getElementById('importJsonFile').click()));
       document.getElementById('importJsonFile').addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -2908,11 +2921,11 @@
       document.getElementById('btnExportSalesCsv2').addEventListener('click', exportSalesCsv);
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
-        askConfirm('تصفير البرنامج بالكامل', 'هيتم مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
+        requireInventoryAccess(() => askConfirm('تصفير البرنامج بالكامل', 'هيتم مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
           state = { products: [], sales: [], expenses: [], isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم تصفير البرنامج.', 'success');
-        });
+        }));
       });
 
       document.querySelectorAll('.modal-backdrop').forEach(bd => {
@@ -2920,8 +2933,13 @@
       });
 
       loadState();
+      try { base = JSON.parse(localStorage.getItem(BASE_KEY)); } catch (e) {}
+      if (!base) base = clone(state);
+      storeLocal();
       renderAll();
       initCloudSync();
+      document.getElementById('goBill').addEventListener('click', () => document.getElementById('basketList').closest('.card').scrollIntoView({ behavior: 'smooth' }));
+      switchTab('pos');
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         navigator.serviceWorker.register('sw.js').catch(() => {});
       }

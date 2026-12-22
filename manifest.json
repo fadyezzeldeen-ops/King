@@ -1,0 +1,20 @@
+{
+  "name": "سكرين زون — سيستم الكشك",
+  "short_name": "سكرين زون",
+  "description": "كاشير ومخزن ومزامنة لايف لكشك سكرين زون",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

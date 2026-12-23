@@ -1667,13 +1667,15 @@
         }
         if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
         const db = firebase.firestore();
+        try { db.settings({ experimentalForceLongPolling: true, merge: true }); } catch (e) {}
         db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
         cloudDoc = db.collection('stores').doc('screen-zone-main');
         monthsCol = cloudDoc.collection('months');
         const label = document.getElementById('syncStatusText');
+        setSyncStatus('#f59e0b', 'بيتأكد من تسجيل الدخول...');
         let started = false;
         firebase.auth().onAuthStateChanged(user => {
-          if (user) { if (!started) { started = true; listen(); } return; }
+          if (user) { if (!started) { started = true; setSyncStatus('#f59e0b', 'بيجيب البيانات...'); listen(); } return; }
           setSyncStatus('#ef4444', 'اضغط هنا لتسجيل الدخول للمزامنة');
           label.style.cursor = 'pointer';
           label.onclick = () => {

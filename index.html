@@ -817,12 +817,12 @@
       </div>
 
       <nav class="nav-tabs" aria-label="التنقل الرئيسي">
-        <button class="tab-btn active" data-tab="dashboard">الملخص</button>
+        <button class="tab-btn" data-tab="dashboard">الملخص 🔒</button>
         <button class="tab-btn" data-tab="pos">بيع سريع</button>
         <button class="tab-btn" data-tab="inventory">المخزن والباركود 🔒</button>
-        <button class="tab-btn" data-tab="sales">المبيعات والتقفيل</button>
+        <button class="tab-btn" data-tab="sales">المبيعات والتقفيل 🔒</button>
         <button class="tab-btn" data-tab="expenses">المصروفات</button>
-        <button class="tab-btn" data-tab="backup">نسخ ومزامنة</button>
+        <button class="tab-btn" data-tab="backup">نسخ ومزامنة 🔒</button>
       </nav>
     </div>
   </header>
@@ -867,6 +867,7 @@
               <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input type="checkbox" id="chkBeep" checked /> صوت سكانر
               </label>
+              <button class="btn btn-sm btn-amber" id="btnReturn">مرتجع</button>
               <button class="btn btn-sm btn-outline" id="btnQuickAddFromPos">+ صنف جديد</button>
             </div>
           </div>
@@ -1022,6 +1023,7 @@
             <tbody id="salesTableBody"></tbody>
           </table>
         </div>
+        <div id="returnsLog" style="margin-top:14px;"></div>
       </div>
     </section>
 
@@ -1384,6 +1386,16 @@
   </div>
 
   <!-- CONFIRM MODAL -->
+  <div class="modal-backdrop" id="returnModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h3>مرتجع من بيعات النهارده</h3>
+        <button class="modal-close" data-close="returnModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body" id="returnList" style="max-height:60vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal" style="max-width:380px;">
       <div class="modal-header">
@@ -1404,11 +1416,11 @@
   <div class="modal-backdrop" id="invLockModal">
     <div class="modal" style="max-width:380px;">
       <div class="modal-header">
-        <h3>دخول المخزن والباركود 🔒</h3>
+        <h3>صفحة محمية 🔒</h3>
         <button class="modal-close" data-close="invLockModal" aria-label="إغلاق">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:13px;color:#475569;margin-bottom:10px;">الصفحة دي محمية بباسورد. اكتب الباسورد عشان تفتح المخزن والباركود.</p>
+        <p style="font-size:13px;color:#475569;margin-bottom:10px;">الصفحة دي محمية بباسورد. اكتب الباسورد عشان تكمل.</p>
         <div class="form-group">
           <label for="invPinInput">الباسورد</label>
           <input type="password" id="invPinInput" class="input" placeholder="اكتب الباسورد" autocomplete="off" />
@@ -1530,16 +1542,16 @@
         });
         oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
         if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
-        ['sales', 'expenses'].forEach(type => {
-          const before = new Set(base[type].map(x => x.id));
-          const after = new Set(state[type].map(x => x.id));
+        ['sales', 'expenses', 'returns'].forEach(type => {
+          const before = new Set((base[type] || []).map(x => x.id));
+          const after = new Set((state[type] || []).map(x => x.id));
           const add = (x, op) => {
             const m = months[getMonthKey(x.date)] = months[getMonthKey(x.date)] || {};
             const t = m[type] = m[type] || { union: [], remove: [] };
             t[op].push(x);
           };
-          state[type].filter(x => !before.has(x.id)).forEach(x => add(x, 'union'));
-          base[type].filter(x => !after.has(x.id)).forEach(x => add(x, 'remove'));
+          (state[type] || []).filter(x => !before.has(x.id)).forEach(x => add(x, 'union'));
+          (base[type] || []).filter(x => !after.has(x.id)).forEach(x => add(x, 'remove'));
         });
         if (!Object.keys(main).length && !Object.keys(months).length) return false;
         if (Object.keys(main).length) batch.update(cloudDoc, main);
@@ -1577,11 +1589,13 @@
         monthsStarted = true;
         monthsCol.onSnapshot(q => {
           if (q.empty && q.metadata.fromCache) return;
-          const sales = [], expenses = [];
+          const sales = [], expenses = [], returns = [];
+          q.forEach(d => returns.push(...(d.data().returns || [])));
           q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); });
           const newest = (a, b) => new Date(b.date) - new Date(a.date);
           state.sales = sales.sort(newest);
           state.expenses = expenses.sort(newest);
+          state.returns = returns.sort(newest);
           applyRemote();
         }, onSyncError);
       }
@@ -1728,7 +1742,7 @@
               state = {
                 products: parsed.products,
                 sales: parsed.sales,
-                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [],
                 isDemo: !!parsed.isDemo,
                 inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : '1234',
                 updatedAt: Number(parsed.updatedAt) || 0
@@ -1878,11 +1892,12 @@
       }
 
       function switchTab(tab) {
-        if (tab === 'inventory' && !inventoryUnlocked) {
-          requireInventoryAccess(() => switchTab('inventory'));
+        const locked = ['dashboard', 'inventory', 'sales', 'backup'].includes(tab);
+        if (locked && !inventoryUnlocked) {
+          requireInventoryAccess(() => switchTab(tab));
           return;
         }
-        if (tab !== 'inventory') {
+        if (!locked) {
           inventoryUnlocked = false;
         }
         const curDay = getLocalDayKey();
@@ -2189,6 +2204,9 @@
       }
 
       function renderSales() {
+        const rets = filterByDate(state.returns || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
+        document.getElementById('returnsLog').innerHTML = '<h3 class="card-title">سجل المرتجعات (' + rets.length + ')</h3>' +
+          rets.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><strong>${escapeHtml(r.name)} × ${r.qty}</strong> • ${fmtMoney(r.total)} • ${escapeHtml(r.payment)}<br>اترجع: ${fmtDate(r.date)} | اتباع: ${fmtDate(r.saleDate)}</div>`).join('');
         const filter = document.getElementById('salesDateFilter').value || 'today';
         const monthPicker = document.getElementById('salesMonthPicker');
         const selectedMonth = populateSalesMonthPicker();
@@ -2652,6 +2670,7 @@
           const i = state.sales.findIndex(x => x.id === saleId);
           if (i === -1) return;
           state.sales.splice(i, 1);
+          (state.returns = state.returns || []).unshift({ id: 'r_' + s.id, name: s.name, qty: s.qty, total: s.total, payment: s.payment || 'كاش', saleDate: s.date, date: new Date().toISOString() });
           saveState();
           renderAll();
           showToast('تم المرتجع وإرجاع الكمية للمخزن.', 'success');
@@ -2719,7 +2738,7 @@
           state = {
             products: parsed.products,
             sales: parsed.sales,
-            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [],
             isDemo: false,
             inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : (state.inventoryPin || '1234')
           };
@@ -2772,8 +2791,10 @@
         if (target.dataset.refundSale) refundSale(target.dataset.refundSale);
         if (target.dataset.delExp) {
           const id = target.dataset.delExp;
-          state.expenses = state.expenses.filter(x => x.id !== id);
-          saveState(); renderAll(); showToast('تم حذف المصروف.', 'success');
+          requireInventoryAccess(() => {
+            state.expenses = state.expenses.filter(x => x.id !== id);
+            saveState(); renderAll(); showToast('تم حذف المصروف.', 'success');
+          });
         }
         if (target.dataset.delProd) {
           const p = state.products.find(x => x.id === target.dataset.delProd);
@@ -2938,6 +2959,15 @@
       storeLocal();
       renderAll();
       initCloudSync();
+      document.getElementById('btnReturn').addEventListener('click', () => {
+        const list = filterByDate(state.sales, 'today');
+        document.getElementById('returnList').innerHTML = list.length ? list.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);"><div><strong>${escapeHtml(x.name)} × ${x.qty}</strong><div style="font-size:11.5px;color:var(--muted);">${fmtDate(x.date)} • ${fmtMoney(x.total)} • ${escapeHtml(x.payment || 'كاش')}</div></div><button class="btn btn-sm btn-danger" data-return-sale="${escapeHtml(x.id)}">مرتجع</button></div>`).join('') : '<div class="empty-state">مفيش بيعات النهارده.</div>';
+        openModal('returnModal');
+      });
+      document.getElementById('returnList').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-return-sale]');
+        if (b) { closeModal('returnModal'); refundSale(b.dataset.returnSale); }
+      });
       document.getElementById('goBill').addEventListener('click', () => document.getElementById('basketList').closest('.card').scrollIntoView({ behavior: 'smooth' }));
       switchTab('pos');
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

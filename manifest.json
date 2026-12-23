@@ -1,7 +1,7 @@
 {
-  "name": "سكرين زون — سيستم الكشك",
+  "name": "سكرين زون — سيستم المحل",
   "short_name": "سكرين زون",
-  "description": "كاشير ومخزن ومزامنة لايف لكشك سكرين زون",
+  "description": "كاشير ومخزن ومزامنة لايف لمحل سكرين زون",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",

@@ -2097,7 +2097,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:5px;">
                   <span style="font-size:11.5px;color:var(--muted);">السعر:</span>
-                  <input type="number" class="price-override" min="0" step="0.5" value="${item.salePrice}" data-basket-price="${escapeHtml(item.id)}" style="${item.salePrice < Number(item.listPrice == null ? item.salePrice : item.listPrice) ? 'border:2px solid var(--red);background:var(--red-soft);' : ''}" />
+                  <input type="number" class="price-override" min="0" step="0.5" value="${item.salePrice}" data-basket-price="${escapeHtml(item.id)}" />
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
@@ -2225,7 +2225,7 @@
       function renderSales() {
         const cls = filterByDate(state.closings || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
         document.getElementById('closingsLog').innerHTML = '<h3 class="card-title">تقفيلات اليومية (' + cls.length + ')</h3>' +
-          cls.map(c => `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><strong>${fmtDate(c.date)}</strong><br>عد: ${fmtMoney(c.counted)} • فكة البداية: ${fmtMoney(c.float)} • المتوقع كاش: ${fmtMoney(c.expected)}<br>مصروفات مسجلة وقت التقفيل: ${fmtMoney(c.expensesTotal || 0)}${c.expensesSnapshot && c.expensesSnapshot.length ? '<div style="margin-top:4px;color:var(--muted);">' + c.expensesSnapshot.map(e => escapeHtml(e.title) + ': ' + fmtMoney(e.amount)).join(' • ') + '</div>' : ''}<br><strong style="color:${c.diff < 0 ? 'var(--red)' : 'var(--green)'}">${c.diff < 0 ? 'عجز ' + fmtMoney(-c.diff) : c.diff > 0 ? 'زيادة ' + fmtMoney(c.diff) : 'مظبوط'}</strong></div>`).join('');
+          cls.map(c => `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;">${fmtDate(c.date)}<br>عد: ${fmtMoney(c.counted)} • فكة: ${fmtMoney(c.float)} • المفروض كاش: ${fmtMoney(c.expected)}<br>مبيعات كاش: ${fmtMoney(c.cashSales || c.expected + (c.cashExpenses || 0))} • مصروفات: ${fmtMoney(c.cashExpenses || 0)} • عدد البيعات: ${Number(c.salesCount)||0}<br><strong style="color:${c.diff < 0 ? 'var(--red)' : 'var(--green)'}">${c.diff < 0 ? 'عجز ' + fmtMoney(-c.diff) : c.diff > 0 ? 'زيادة ' + fmtMoney(c.diff) : 'مظبوط'}</strong>${(c.expensesSnapshot||[]).length ? `<details style="margin-top:6px;"><summary>تفاصيل المصروفات وقت التقفيل (${c.expensesSnapshot.length})</summary>${c.expensesSnapshot.map(e=>`<div>${escapeHtml(e.title)} — ${fmtMoney(e.amount)}</div>`).join('')}</details>` : ''}${(c.reducedSalesSnapshot||[]).length ? `<details style="margin-top:6px;color:var(--red);"><summary>مبيعات عليها خصم/تخفيض (${c.reducedSalesSnapshot.length})</summary>${c.reducedSalesSnapshot.map(x=>`<div>${escapeHtml(x.name)}: المسجل ${fmtMoney(x.listPrice||0)} / البيع ${fmtMoney(x.salePrice||0)} / خصم ${fmtMoney(x.discount||0)}</div>`).join('')}</details>` : ''}</div>`).join('');
         const rets = filterByDate(state.returns || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
         document.getElementById('returnsLog').innerHTML = '<h3 class="card-title">سجل المرتجعات (' + rets.length + ')</h3>' +
           rets.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><strong>${escapeHtml(r.name)} × ${r.qty}</strong> • ${fmtMoney(r.total)} • ${escapeHtml(r.payment)}<br>اترجع: ${fmtDate(r.date)} | اتباع: ${fmtDate(r.saleDate)}</div>`).join('');
@@ -2279,7 +2279,7 @@
         tbody.innerHTML = list.map(s => `
           <tr>
             <td style="white-space:nowrap;font-size:11.5px;">${fmtDate(s.date)}</td>
-            <td><strong>${escapeHtml(s.name)}</strong>${(s.priceOverride || Number(s.discount) > 0) ? `<div style="margin-top:4px;color:var(--red);font-size:11px;font-weight:800;">⚠ مراجعة سعر/خصم — المسجل ${fmtMoney(s.listPrice == null ? s.salePrice : s.listPrice)} • البيع ${fmtMoney(s.salePrice)}${Number(s.discount) > 0 ? ' • خصم ' + fmtMoney(s.discount) : ''}</div>` : ''}</td>
+            <td><strong>${escapeHtml(s.name)}</strong>${(Number(s.discount)>0 || s.priceOverride || (Number(s.listPrice)>0 && Number(s.salePrice)<Number(s.listPrice))) ? `<div style="color:var(--red);font-size:11px;font-weight:800;">⚠ سعر مخفّض / خصم</div><div style="font-size:10px;color:var(--muted);">السعر المسجل: ${fmtMoney(s.listPrice || s.salePrice)} • سعر البيع: ${fmtMoney(s.salePrice)}</div>` : ''}</td>
             <td>${s.qty}</td>
             <td><span class="badge badge-cyan">${escapeHtml(s.payment || 'كاش')}</span></td>
             <td>${Number(s.discount) > 0 ? fmtMoney(s.discount) : '—'}</td>
@@ -2618,7 +2618,6 @@
             id: p.id, name: p.name,
             wholesale: Number(p.wholesale) || 0,
             salePrice: Number(p.sale) || 0,
-            listPrice: Number(p.sale) || 0,
             qty: 1, maxQty: Number(p.qty) || 0
           });
         }
@@ -2649,8 +2648,7 @@
             id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
             productId: p.id, name: p.name, qty: item.qty,
             wholesale: item.wholesale, salePrice: item.salePrice,
-            listPrice: Number(item.listPrice == null ? item.salePrice : item.listPrice),
-            priceOverride: item.salePrice < Number(item.listPrice == null ? item.salePrice : item.listPrice),
+            listPrice: Number(p.sale) || 0, priceOverride: item.salePrice < (Number(p.sale) || 0),
             discount: Math.round(itemShareDiscount * 100) / 100,
             total: itemNetTotal, profit: itemProfit,
             payment: paymentMethod, date: nowIso
@@ -3003,13 +3001,18 @@
         const float = parseFloat(document.getElementById('closeFloat').value);
         if (!(counted >= 0) || !(float >= 0)) { showToast('اكتب المبلغين (لو مفيش فكة اكتب 0).', 'error'); return; }
         const sum = (l, f) => l.reduce((t, x) => t + (Number(x[f]) || 0), 0);
+        const todaySales = filterByDate(state.sales, 'today');
         const todayExpenses = filterByDate(state.expenses, 'today');
-        const expensesTotal = sum(todayExpenses, 'amount');
-        const expected = sum(filterByDate(state.sales, 'today').filter(x => (x.payment || 'كاش') === 'كاش'), 'total') - expensesTotal;
+        const cashSales = sum(todaySales.filter(x => (x.payment || 'كاش') === 'كاش'), 'total');
+        const cashExpenses = sum(todayExpenses, 'amount');
+        const expected = cashSales - cashExpenses;
         const diff = Math.round((counted - float - expected) * 100) / 100;
         (state.closings = state.closings || []).unshift({
           id: 'c_' + Date.now(), date: new Date().toISOString(), counted, float, expected, diff,
-          expensesTotal, expensesSnapshot: todayExpenses.map(e => ({ title: e.title, category: e.category, amount: Number(e.amount) || 0, date: e.date }))
+          cashSales, cashExpenses, salesCount: todaySales.length,
+          discountTotal: sum(todaySales, 'discount'),
+          expensesSnapshot: todayExpenses.map(x => ({ title: x.title, category: x.category, amount: Number(x.amount)||0, date: x.date })),
+          reducedSalesSnapshot: todaySales.filter(x => Number(x.discount)>0 || x.priceOverride || (Number(x.listPrice)>0 && Number(x.salePrice)<Number(x.listPrice))).map(x => ({ name:x.name, qty:x.qty, listPrice:x.listPrice, salePrice:x.salePrice, discount:x.discount, total:x.total, date:x.date }))
         });
         saveState(); renderAll(); closeModal('closeDayModal');
         showToast('اتسجل التقفيل.', 'success');

@@ -11,9 +11,6 @@
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <title>سكرين زون — سيستم الكشك (سحابي + أوفلاين)</title>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -1667,7 +1664,6 @@
         }
         if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
         const db = firebase.firestore();
-        try { db.settings({ experimentalForceLongPolling: true, merge: true }); } catch (e) {}
         db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
         cloudDoc = db.collection('stores').doc('screen-zone-main');
         monthsCol = cloudDoc.collection('months');
@@ -2983,7 +2979,8 @@
       if (!base) base = clone(state);
       storeLocal();
       renderAll();
-      initCloudSync();
+      window.startSync = initCloudSync;
+      setSyncStatus('#f59e0b', 'بيحمّل المزامنة...');
       document.getElementById('btnReturn').addEventListener('click', () => {
         const list = filterByDate(state.sales, 'today');
         document.getElementById('returnList').innerHTML = list.length ? list.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);"><div><strong>${escapeHtml(x.name)} × ${x.qty}</strong><div style="font-size:11.5px;color:var(--muted);">${fmtDate(x.date)} • ${fmtMoney(x.total)} • ${escapeHtml(x.payment || 'كاش')}</div></div><button class="btn btn-sm btn-danger" data-return-sale="${escapeHtml(x.id)}">مرتجع</button></div>`).join('') : '<div class="empty-state">مفيش بيعات النهارده.</div>';
@@ -3026,5 +3023,6 @@
       }
     })();
   </script>
+  <script type="module" src="fb.js"></script>
 </body>
 </html>

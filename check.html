@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص الاتصال</title>
+<style>body{font:16px sans-serif;padding:16px}div{padding:8px 0;border-bottom:1px solid #ccc}</style>
+</head>
+<body>
+<h3>فحص الاتصال (استنى لحد ما يظهر "خلص")</h3>
+<div id="ver">بيشوف النسخة المرفوعة...</div>
+<div id="list"></div>
+<script>
+const tests = [
+  ['ملفات Firebase', 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js'],
+  ['تسجيل الدخول', 'https://identitytoolkit.googleapis.com/'],
+  ['تجديد الدخول', 'https://securetoken.googleapis.com/'],
+  ['قاعدة البيانات', 'https://firestore.googleapis.com/'],
+  ['نافذة Google', 'https://apis.google.com/js/api.js']
+];
+fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+  document.getElementById('ver').textContent = t.includes('src="fb.js"') ? 'النسخة المرفوعة: الجديدة' : 'النسخة المرفوعة: القديمة (من غير fb.js)';
+}).catch(() => { document.getElementById('ver').textContent = 'ماقدرتش أقرا index.html'; });
+
+Promise.all(tests.map(([name, url]) => {
+  const row = document.createElement('div');
+  row.textContent = name + ': جاري...';
+  document.getElementById('list').appendChild(row);
+  const start = Date.now();
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 90000);
+  const secs = () => ((Date.now() - start) / 1000).toFixed(1) + ' ثانية';
+  return fetch(url, { mode: 'no-cors', cache: 'no-store', signal: stop.signal })
+    .then(() => { row.textContent = name + ': وصل في ' + secs(); })
+    .catch(() => { row.textContent = name + ': فشل بعد ' + secs(); })
+    .finally(() => clearTimeout(timer));
+})).then(() => { document.getElementById('list').insertAdjacentHTML('beforeend', '<div><b>خلص</b></div>'); });
+</script>
+</body>
+</html>

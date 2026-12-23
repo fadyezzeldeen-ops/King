@@ -868,6 +868,7 @@
                 <input type="checkbox" id="chkBeep" checked /> صوت سكانر
               </label>
               <button class="btn btn-sm btn-amber" id="btnReturn">مرتجع</button>
+              <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليوم</button>
               <button class="btn btn-sm btn-outline" id="btnQuickAddFromPos">+ صنف جديد</button>
             </div>
           </div>
@@ -1023,6 +1024,7 @@
             <tbody id="salesTableBody"></tbody>
           </table>
         </div>
+        <div id="closingsLog" style="margin-top:14px;"></div>
         <div id="returnsLog" style="margin-top:14px;"></div>
       </div>
     </section>
@@ -1396,6 +1398,20 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="closeDayModal">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-header">
+        <h3>تقفيل اليوم</h3>
+        <button class="modal-close" data-close="closeDayModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <label>الفلوس اللي في الدرج كلها<input type="number" inputmode="decimal" min="0" id="closeCounted" class="input" style="width:100%;"></label>
+        <label>الفكة اللي بدأت بيها<input type="number" inputmode="decimal" min="0" id="closeFloat" class="input" style="width:100%;"></label>
+        <button class="btn btn-green btn-full" id="btnSaveClose">حفظ التقفيل</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal" style="max-width:380px;">
       <div class="modal-header">
@@ -1542,7 +1558,7 @@
         });
         oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
         if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
-        ['sales', 'expenses', 'returns'].forEach(type => {
+        ['sales', 'expenses', 'returns', 'closings'].forEach(type => {
           const before = new Set((base[type] || []).map(x => x.id));
           const after = new Set((state[type] || []).map(x => x.id));
           const add = (x, op) => {
@@ -1591,11 +1607,14 @@
           if (q.empty && q.metadata.fromCache) return;
           const sales = [], expenses = [], returns = [];
           q.forEach(d => returns.push(...(d.data().returns || [])));
+          const closings = [];
+          q.forEach(d => closings.push(...(d.data().closings || [])));
           q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); });
           const newest = (a, b) => new Date(b.date) - new Date(a.date);
           state.sales = sales.sort(newest);
           state.expenses = expenses.sort(newest);
           state.returns = returns.sort(newest);
+          state.closings = closings.sort(newest);
           applyRemote();
         }, onSyncError);
       }
@@ -1742,7 +1761,7 @@
               state = {
                 products: parsed.products,
                 sales: parsed.sales,
-                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [],
+                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [],
                 isDemo: !!parsed.isDemo,
                 inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : '1234',
                 updatedAt: Number(parsed.updatedAt) || 0
@@ -2204,6 +2223,9 @@
       }
 
       function renderSales() {
+        const cls = filterByDate(state.closings || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
+        document.getElementById('closingsLog').innerHTML = '<h3 class="card-title">تقفيلات اليومية (' + cls.length + ')</h3>' +
+          cls.map(c => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;">${fmtDate(c.date)}<br>عد: ${fmtMoney(c.counted)} • فكة: ${fmtMoney(c.float)} • المفروض كاش: ${fmtMoney(c.expected)}<br><strong style="color:${c.diff < 0 ? 'var(--red)' : 'var(--green)'}">${c.diff < 0 ? 'عجز ' + fmtMoney(-c.diff) : c.diff > 0 ? 'زيادة ' + fmtMoney(c.diff) : 'مظبوط'}</strong></div>`).join('');
         const rets = filterByDate(state.returns || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
         document.getElementById('returnsLog').innerHTML = '<h3 class="card-title">سجل المرتجعات (' + rets.length + ')</h3>' +
           rets.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><strong>${escapeHtml(r.name)} × ${r.qty}</strong> • ${fmtMoney(r.total)} • ${escapeHtml(r.payment)}<br>اترجع: ${fmtDate(r.date)} | اتباع: ${fmtDate(r.saleDate)}</div>`).join('');
@@ -2738,7 +2760,7 @@
           state = {
             products: parsed.products,
             sales: parsed.sales,
-            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [],
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [],
             isDemo: false,
             inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : (state.inventoryPin || '1234')
           };
@@ -2967,6 +2989,22 @@
       document.getElementById('returnList').addEventListener('click', (e) => {
         const b = e.target.closest('[data-return-sale]');
         if (b) { closeModal('returnModal'); refundSale(b.dataset.returnSale); }
+      });
+      document.getElementById('btnClose').addEventListener('click', () => {
+        document.getElementById('closeCounted').value = '';
+        document.getElementById('closeFloat').value = '';
+        openModal('closeDayModal');
+      });
+      document.getElementById('btnSaveClose').addEventListener('click', () => {
+        const counted = parseFloat(document.getElementById('closeCounted').value);
+        const float = parseFloat(document.getElementById('closeFloat').value);
+        if (!(counted >= 0) || !(float >= 0)) { showToast('اكتب المبلغين (لو مفيش فكة اكتب 0).', 'error'); return; }
+        const sum = (l, f) => l.reduce((t, x) => t + (Number(x[f]) || 0), 0);
+        const expected = sum(filterByDate(state.sales, 'today').filter(x => (x.payment || 'كاش') === 'كاش'), 'total') - sum(filterByDate(state.expenses, 'today'), 'amount');
+        const diff = Math.round((counted - float - expected) * 100) / 100;
+        (state.closings = state.closings || []).unshift({ id: 'c_' + Date.now(), date: new Date().toISOString(), counted, float, expected, diff });
+        saveState(); renderAll(); closeModal('closeDayModal');
+        showToast('اتسجل التقفيل.', 'success');
       });
       document.getElementById('goBill').addEventListener('click', () => document.getElementById('basketList').closest('.card').scrollIntoView({ behavior: 'smooth' }));
       switchTab('pos');

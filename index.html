@@ -1815,6 +1815,23 @@
         } catch (e) {}
       }
 
+      function saleSound() {
+        if (!document.getElementById('chkBeep').checked) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          [[988, 0], [1319, 0.12]].forEach(([freq, at]) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + at;
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.35, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.4);
+          });
+          setTimeout(() => ctx.close(), 900);
+        } catch (e) {}
+      }
+
       function fmtMoney(num) {
         const n = Number(num) || 0;
         return n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج.م';
@@ -2668,7 +2685,7 @@
         document.getElementById('discountValue').value = '';
         saveState();
         renderAll();
-        beep(true);
+        saleSound();
         showToast(`تم البيع (${fmtMoney(t.netTotal)} - ${paymentMethod})`, 'success');
       }
 

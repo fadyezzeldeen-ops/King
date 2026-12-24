@@ -1,4 +1,4 @@
-const CACHE_NAME = 'screen-zone-v19';
+const CACHE_NAME = 'king-of-screens-v23';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable.png',
   './fb.js', ...['app','firestore','auth'].map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}.js`)];
 

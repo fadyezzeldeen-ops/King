@@ -1,12 +1,12 @@
 {
-  "name": "سكرين زون — سيستم المحل",
-  "short_name": "سكرين زون",
-  "description": "كاشير ومخزن ومزامنة لايف لمحل سكرين زون",
+  "name": "ملك الاسكرينات — سيستم المحل",
+  "short_name": "ملك الاسكرينات",
+  "description": "كاشير ومخزن ومزامنة لايف لمحل ملك الاسكرينات",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "dir": "rtl",
   "lang": "ar",
   "icons": [

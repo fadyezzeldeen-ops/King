@@ -1815,21 +1815,40 @@
         } catch (e) {}
       }
 
-      function saleSound() {
+      let audioCtx = null;
+      const SOUNDS = {
+        sale: [[988, 0], [1319, 0.12]],               // تن تن
+        ret: [[880, 0], [587, 0.16]],                 // مرتجع: نازلة
+        add: [[523, 0], [659, 0.09], [784, 0.18]],    // صنف أو كمية: طالعة
+        money: [[440, 0], [440, 0.15]],               // مصروف
+        close: [[659, 0], [784, 0.15], [1047, 0.3]],  // تقفيل اليوم
+        del: [[392, 0]],                              // حذف
+        ok: [[784, 0]],
+        err: [[220, 0], [196, 0.2]]
+      };
+      function playSound(name) {
         if (!document.getElementById('chkBeep').checked) return;
         try {
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          [[988, 0], [1319, 0.12]].forEach(([freq, at]) => {
-            const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + at;
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state !== 'running') audioCtx.resume();
+          SOUNDS[name].forEach(([freq, at]) => {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), t = audioCtx.currentTime + at;
             osc.type = 'triangle';
             osc.frequency.value = freq;
-            gain.gain.setValueAtTime(0.35, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-            osc.connect(gain); gain.connect(ctx.destination);
-            osc.start(t); osc.stop(t + 0.4);
+            gain.gain.setValueAtTime(0.3, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(t); osc.stop(t + 0.3);
           });
-          setTimeout(() => ctx.close(), 900);
         } catch (e) {}
+      }
+      function soundFor(msg, type) {
+        if (type === 'error') return playSound('err');
+        if (msg.startsWith('تمت إضافة:')) return; // السكانر له صوته
+        const rules = [['تم البيع', 'sale'], ['تم بيع', 'sale'], ['تم المرتجع', 'ret'], ['تمت إضافة الصنف', 'add'],
+          ['تم تعديل الصنف', 'add'], ['تم تزويد', 'add'], ['تم تسجيل المصروف', 'money'], ['اتسجل التقفيل', 'close'], ['تم حذف', 'del']];
+        const hit = rules.find(([start]) => msg.startsWith(start));
+        playSound(hit ? hit[1] : 'ok');
       }
 
       function fmtMoney(num) {
@@ -1854,6 +1873,7 @@
       }
 
       function showToast(msg, type) {
+        soundFor(String(msg), type);
         const el = document.getElementById('toast');
         el.textContent = msg;
         el.className = 'toast show' + (type ? ' ' + type : '');
@@ -2508,14 +2528,12 @@
         const match = state.products.find(p => (p.code || '').trim().toLowerCase() === code) ||
           state.products.find(p => p.name.trim().toLowerCase() === code);
         if (!match) {
-          beep(false);
-          showToast(`مفيش صنف بالكود "${input.value.trim()}"`, 'error');
+                    showToast(`مفيش صنف بالكود "${input.value.trim()}"`, 'error');
           input.select();
           return;
         }
         if (Number(match.qty) <= 0) {
-          beep(false);
-          showToast(`الصنف "${match.name}" خلص من المخزن!`, 'error');
+                    showToast(`الصنف "${match.name}" خلص من المخزن!`, 'error');
           input.select();
           return;
         }
@@ -2685,7 +2703,6 @@
         document.getElementById('discountValue').value = '';
         saveState();
         renderAll();
-        saleSound();
         showToast(`تم البيع (${fmtMoney(t.netTotal)} - ${paymentMethod})`, 'success');
       }
 

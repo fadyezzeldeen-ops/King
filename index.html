@@ -820,6 +820,7 @@
     .shortage-done:hover { background:#d1fae5; }
     .shortage-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
     .shortage-stock-btn { white-space:nowrap; }
+    .shortage-edit-btn, .shortage-return-btn, .shortage-delete-btn { white-space:nowrap; }
     .shortage-count { display:inline-flex; align-items:center; justify-content:center; min-width:25px; height:25px; padding:0 7px; border-radius:20px; background:var(--amber-soft); color:var(--amber); font-size:12px; font-weight:900; }
     .shortage-history { margin-top:18px; }
     .shortage-history summary { cursor:pointer; font-weight:800; padding:10px 0; color:#475569; }
@@ -1549,6 +1550,42 @@
     </div>
   </div>
 
+  <!-- EDIT SHORTAGE / FULFILLED ITEM -->
+  <div class="modal-backdrop" id="shortageEditModal">
+    <div class="modal" style="max-width:430px;">
+      <div class="modal-header">
+        <h3 id="shortageEditTitle">تعديل بند النواقص</h3>
+        <button class="modal-close" data-close="shortageEditModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="hidden" id="shortageEditId" />
+        <input type="hidden" id="shortageEditFromHistory" value="0" />
+        <div class="form-group">
+          <label for="shortageEditName">اسم الحاجة</label>
+          <input id="shortageEditName" class="input" type="text" maxlength="120" />
+        </div>
+        <div class="form-group">
+          <label for="shortageEditCategory">النوع</label>
+          <select id="shortageEditCategory" class="select">
+            <option>اسكرينات</option><option>جرابات</option><option>شواحن</option><option>وصلات</option><option>سماعات</option><option>أخرى</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="shortageEditQty">الكمية المطلوبة</label>
+          <input id="shortageEditQty" class="input" type="number" min="1" step="1" />
+        </div>
+        <div class="form-group">
+          <label for="shortageEditNote">ملاحظة</label>
+          <input id="shortageEditNote" class="input" type="text" maxlength="240" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="shortageEditModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnSaveShortageEdit">حفظ التعديل</button>
+      </div>
+    </div>
+  </div>
+
   <!-- VARIANT PICKER -->
   <div class="modal-backdrop" id="variantModal">
     <div class="modal" style="max-width:380px;">
@@ -1763,8 +1800,14 @@
             const t = m[type] = m[type] || { union: [], remove: [] };
             t[op].push(x);
           };
-          (state[type] || []).filter(x => !before.has(x.id)).forEach(x => add(x, 'union'));
-          (base[type] || []).filter(x => !after.has(x.id)).forEach(x => add(x, 'remove'));
+          const beforeById = new Map((base[type] || []).map(x => [x.id, x]));
+          const afterById = new Map((state[type] || []).map(x => [x.id, x]));
+          (state[type] || []).forEach(x => {
+            const old = beforeById.get(x.id);
+            if (!old) add(x, 'union');
+            else if (JSON.stringify(old) !== JSON.stringify(x)) { add(old, 'remove'); add(x, 'union'); }
+          });
+          (base[type] || []).forEach(x => { if (!afterById.has(x.id)) add(x, 'remove'); });
         });
         if (!Object.keys(main).length && !Object.keys(months).length) return false;
         if (Object.keys(main).length) batch.update(cloudDoc, main);
@@ -2684,9 +2727,82 @@
         const history = (state.shortageHistory || []).slice().sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
         document.getElementById('shortageActiveCount').textContent = active.length;
         document.getElementById('shortageHistoryCount').textContent = history.length;
-        const row = (x, done) => `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(x.name)} <span style="color:var(--accent-dark);font-size:12px;">× ${Number(x.qty) || 1}</span></div><div class="shortage-meta">${escapeHtml(x.category || 'أخرى')} • ${fmtDate(done ? (x.fulfilledAt || x.date) : x.date)}${done ? ' • تم توفيرها' : ''}${x.stockAdded ? ' • أضيفت للمخزن' : ''}${x.note ? ' • ' + escapeHtml(x.note) : ''}</div></div>${done ? '<span style="color:var(--green);font-weight:900;">✓ تم</span>' : `<div class="shortage-actions"><button class="shortage-done" type="button" title="تم توفير الحاجة فقط" aria-label="تم توفير الحاجة فقط" data-shortage-done="${escapeHtml(x.id)}">✓</button><button class="btn btn-sm btn-outline shortage-stock-btn" type="button" data-shortage-stock="${escapeHtml(x.id)}">إضافة للمخزن 🔒</button></div>`}</div>`;
+        const row = (x, done) => {
+          const meta = `${escapeHtml(x.category || 'أخرى')} • ${fmtDate(done ? (x.fulfilledAt || x.date) : x.date)}${done ? ' • تم توفيرها' : ''}${x.stockAdded ? ' • أضيفت للمخزن' : ''}${x.note ? ' • ' + escapeHtml(x.note) : ''}`;
+          const actions = done
+            ? `<div class="shortage-actions"><button class="btn btn-sm btn-outline shortage-edit-btn" type="button" data-shortage-edit-history="${escapeHtml(x.id)}">تعديل ✏️</button><button class="btn btn-sm btn-outline shortage-return-btn" type="button" data-shortage-return="${escapeHtml(x.id)}">إرجاع للنواقص ↩️</button><button class="btn btn-sm btn-outline shortage-delete-btn" type="button" data-shortage-delete="${escapeHtml(x.id)}">حذف</button></div>`
+            : `<div class="shortage-actions"><button class="btn btn-sm btn-outline shortage-edit-btn" type="button" data-shortage-edit="${escapeHtml(x.id)}">تعديل ✏️</button><button class="shortage-done" type="button" title="تم توفير الحاجة فقط" aria-label="تم توفير الحاجة فقط" data-shortage-done="${escapeHtml(x.id)}">✓</button>${x.stockAdded ? '<span style="color:var(--green);font-size:11px;font-weight:800;">أضيفت للمخزن بالفعل</span>' : `<button class="btn btn-sm btn-outline shortage-stock-btn" type="button" data-shortage-stock="${escapeHtml(x.id)}">إضافة للمخزن 🔒</button>`}</div>`;
+          return `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(x.name)} <span style="color:var(--accent-dark);font-size:12px;">× ${Number(x.qty) || 1}</span></div><div class="shortage-meta">${meta}</div></div>${actions}</div>`;
+        };
         document.getElementById('shortageActiveList').innerHTML = active.length ? active.map(x => row(x, false)).join('') : '<div class="empty-state">مفيش نواقص مسجلة حالياً. أي حاجة زبون يطلبها ومش موجودة، ضيفها من فوق.</div>';
         document.getElementById('shortageHistoryList').innerHTML = history.length ? history.map(x => row(x, true)).join('') : '<div class="empty-state">لسه مفيش حاجات تم توفيرها.</div>';
+      }
+
+      function openShortageEdit(id, fromHistory) {
+        const list = fromHistory ? (state.shortageHistory || []) : (state.shortages || []);
+        const item = list.find(x => x.id === id);
+        if (!item) return;
+        document.getElementById('shortageEditId').value = id;
+        document.getElementById('shortageEditFromHistory').value = fromHistory ? '1' : '0';
+        document.getElementById('shortageEditTitle').textContent = fromHistory ? 'تعديل حاجة تم توفيرها' : 'تعديل بند النواقص';
+        document.getElementById('shortageEditName').value = item.name || '';
+        document.getElementById('shortageEditCategory').value = item.category || 'أخرى';
+        document.getElementById('shortageEditQty').value = Math.max(1, Math.floor(Number(item.qty) || 1));
+        document.getElementById('shortageEditNote').value = item.note || '';
+        openModal('shortageEditModal');
+      }
+
+      function saveShortageEdit() {
+        const id = document.getElementById('shortageEditId').value;
+        const fromHistory = document.getElementById('shortageEditFromHistory').value === '1';
+        const list = fromHistory ? (state.shortageHistory || []) : (state.shortages || []);
+        const item = list.find(x => x.id === id);
+        if (!item) { closeModal('shortageEditModal'); return; }
+        const name = document.getElementById('shortageEditName').value.trim();
+        const qty = Math.floor(Number(document.getElementById('shortageEditQty').value));
+        if (!name) { showToast('اكتب اسم الحاجة الأول.', 'error'); document.getElementById('shortageEditName').focus(); return; }
+        if (!Number.isFinite(qty) || qty < 1) { showToast('اكتب كمية صحيحة أكبر من صفر.', 'error'); return; }
+        item.name = name;
+        item.category = document.getElementById('shortageEditCategory').value || 'أخرى';
+        item.qty = qty;
+        item.note = document.getElementById('shortageEditNote').value.trim();
+        item.editedAt = new Date().toISOString();
+        saveState(); renderShortages(); closeModal('shortageEditModal');
+        showToast('تم حفظ تعديل الحاجة.', 'success');
+      }
+
+      function returnShortageToActive(id) {
+        const idx = (state.shortageHistory || []).findIndex(x => x.id === id);
+        if (idx < 0) return;
+        const item = state.shortageHistory[idx];
+        const message = item.stockAdded
+          ? 'الحاجة دي اتضافت للمخزن بالفعل. هنرجعها لقائمة النواقص، لكن مش هنخصم الكمية من المخزن علشان ممكن تكون اتباعت أو اتحركت. ومش هتقدر تضيفها للمخزن مرة تانية بنفس الطلب.'
+          : 'هنرجع الحاجة لقائمة النواقص النشطة. متأكد؟';
+        askConfirm('إرجاع الحاجة للنواقص', message, () => {
+          const currentIdx = (state.shortageHistory || []).findIndex(x => x.id === id);
+          if (currentIdx < 0) return;
+          const restored = state.shortageHistory.splice(currentIdx, 1)[0];
+          restored.returnedAt = new Date().toISOString();
+          delete restored.fulfilledAt;
+          delete restored.fulfillmentType;
+          state.shortages = state.shortages || [];
+          state.shortages.unshift(restored);
+          saveState(); renderShortages();
+          showToast('رجعت الحاجة لقائمة النواقص.', 'success');
+        });
+      }
+
+      function deleteShortageHistory(id) {
+        const item = (state.shortageHistory || []).find(x => x.id === id);
+        if (!item) return;
+        const message = item.stockAdded
+          ? 'هتحذف البند من سجل النواقص فقط. الكمية اللي اتضافت للمخزن هتفضل زي ما هي ومش هتتخصم. متأكد؟'
+          : 'هيتم حذف البند نهائياً من سجل تم توفيره. متأكد؟';
+        askConfirm('حذف من سجل تم توفيره', message, () => {
+          state.shortageHistory = (state.shortageHistory || []).filter(x => x.id !== id);
+          saveState(); renderShortages();
+          showToast('تم حذف البند من السجل.', 'success');
+        });
       }
 
       function addShortage() {
@@ -2721,8 +2837,8 @@
       function openShortageStockModal(id) {
         const shortage = (state.shortages || []).find(x => x.id === id);
         if (!shortage) return;
-        if ((state.shortageHistory || []).some(x => x.id === id && x.stockAdded)) {
-          showToast('الحاجة دي اتضافت للمخزن بالفعل.', 'error');
+        if (shortage.stockAdded || (state.shortageHistory || []).some(x => x.id === id && x.stockAdded)) {
+          showToast('الحاجة دي اتضافت للمخزن بالفعل، ومش هنكرر الإضافة.', 'error');
           return;
         }
         document.getElementById('shortageStockId').value = id;
@@ -3468,12 +3584,23 @@
       document.getElementById('btnRecordWastage').addEventListener('click', recordWastage);
       document.getElementById('btnAddShortage').addEventListener('click', addShortage);
       document.getElementById('shortageName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addShortage(); } });
-      document.getElementById('shortageActiveList').addEventListener('click', e => {
+      function handleShortageListClick(e) {
         const done = e.target.closest('[data-shortage-done]');
         const addStock = e.target.closest('[data-shortage-stock]');
+        const editActive = e.target.closest('[data-shortage-edit]');
+        const editHistory = e.target.closest('[data-shortage-edit-history]');
+        const restore = e.target.closest('[data-shortage-return]');
+        const remove = e.target.closest('[data-shortage-delete]');
         if (done) fulfillShortage(done.dataset.shortageDone);
         if (addStock) requireInventoryAccess(() => openShortageStockModal(addStock.dataset.shortageStock));
-      });
+        if (editActive) openShortageEdit(editActive.dataset.shortageEdit, false);
+        if (editHistory) openShortageEdit(editHistory.dataset.shortageEditHistory, true);
+        if (restore) returnShortageToActive(restore.dataset.shortageReturn);
+        if (remove) deleteShortageHistory(remove.dataset.shortageDelete);
+      }
+      document.getElementById('shortageActiveList').addEventListener('click', handleShortageListClick);
+      document.getElementById('shortageHistoryList').addEventListener('click', handleShortageListClick);
+      document.getElementById('btnSaveShortageEdit').addEventListener('click', saveShortageEdit);
       document.getElementById('shortageStockProduct').addEventListener('change', updateShortageStockProduct);
       document.getElementById('btnConfirmShortageStock').addEventListener('click', confirmShortageStock);
       document.getElementById('btnUnlockWastageReport').addEventListener('click', () => {

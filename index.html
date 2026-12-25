@@ -805,6 +805,24 @@
     .form-grid .v-row .v-qty { width:80px; flex:none; }
     .v-pick { display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:8px; min-height:46px; }
     .v-pick:disabled { opacity:.45; }
+
+    .shortage-form { display:grid; grid-template-columns: 2fr 1fr 110px; gap:10px; align-items:end; }
+    .shortage-form .field { display:flex; flex-direction:column; gap:5px; }
+    .shortage-form label { font-size:12px; font-weight:800; color:#475569; }
+    .shortage-form input, .shortage-form select, .shortage-form textarea { width:100%; border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff; color:var(--text); min-width:0; }
+    .shortage-form .wide { grid-column:1 / -1; }
+    .shortage-list { display:flex; flex-direction:column; gap:9px; }
+    .shortage-item { display:flex; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:11px; background:#fff; }
+    .shortage-item .shortage-info { flex:1; min-width:0; }
+    .shortage-item .shortage-name { font-weight:800; overflow-wrap:anywhere; }
+    .shortage-item .shortage-meta { color:var(--muted); font-size:11.5px; margin-top:3px; }
+    .shortage-done { width:38px; height:38px; flex:0 0 38px; border:0; border-radius:10px; background:var(--green-soft); color:var(--green); font-size:21px; font-weight:900; cursor:pointer; }
+    .shortage-done:hover { background:#d1fae5; }
+    .shortage-count { display:inline-flex; align-items:center; justify-content:center; min-width:25px; height:25px; padding:0 7px; border-radius:20px; background:var(--amber-soft); color:var(--amber); font-size:12px; font-weight:900; }
+    .shortage-history { margin-top:18px; }
+    .shortage-history summary { cursor:pointer; font-weight:800; padding:10px 0; color:#475569; }
+    @media(max-width:650px) { .shortage-form { grid-template-columns:1fr 1fr; } .shortage-form .name-field { grid-column:1 / -1; } .shortage-form .wide { grid-column:1 / -1; } }
+
   </style>
 </head>
 <body>
@@ -824,6 +842,7 @@
         <button class="tab-btn" data-tab="dashboard">الملخص 🔒</button>
         <button class="tab-btn" data-tab="pos">بيع سريع</button>
         <button class="tab-btn" data-tab="wastage">الهالك</button>
+        <button class="tab-btn" data-tab="shortages">النواقص</button>
         <button class="tab-btn" data-tab="inventory">المخزن والباركود 🔒</button>
         <button class="tab-btn" data-tab="sales">المبيعات والتقفيل 🔒</button>
         <button class="tab-btn" data-tab="expenses">المصروفات</button>
@@ -1036,6 +1055,50 @@
     </section>
 
     <!-- SALES LOG & Z-REPORT -->
+    <!-- SHORTAGES / CUSTOMER REQUESTS -->
+    <section id="tab-shortages" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">تسجيل حاجة ناقصة</h2>
+          <span class="shortage-count" id="shortageActiveCount">0</span>
+        </div>
+        <div class="shortage-form">
+          <div class="field name-field">
+            <label for="shortageName">اسم الحاجة المطلوبة</label>
+            <input id="shortageName" type="text" placeholder="مثال: اسكرينة iPhone 15 Pro Max" maxlength="120" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="shortageCategory">النوع</label>
+            <select id="shortageCategory">
+              <option>اسكرينات</option><option>جرابات</option><option>شواحن</option><option>وصلات</option><option>سماعات</option><option>اكسسوارات</option><option>أخرى</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="shortageQty">الكمية</label>
+            <input id="shortageQty" type="number" min="1" step="1" value="1" />
+          </div>
+          <div class="field wide">
+            <label for="shortageNote">ملاحظة (اختياري)</label>
+            <input id="shortageNote" type="text" maxlength="240" placeholder="لون، موديل، مواصفات..." />
+          </div>
+          <div class="wide"><button class="btn btn-primary" id="btnAddShortage" style="width:100%;">+ إضافة للنواقص</button></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <div class="card-header">
+          <h2 class="card-title">النواقص المطلوبة</h2>
+          <span style="font-size:12px;color:var(--muted);">اضغط ✓ لما تجيب الحاجة</span>
+        </div>
+        <div id="shortageActiveList" class="shortage-list"></div>
+        <div class="shortage-history">
+          <details id="shortageHistoryDetails">
+            <summary>سجل الحاجات اللي تم توفيرها <span class="shortage-count" id="shortageHistoryCount">0</span></summary>
+            <div id="shortageHistoryList" class="shortage-list"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-sales" class="panel">
       <div class="card">
         <div class="card-header">
@@ -1146,7 +1209,7 @@
         <div class="backup-grid">
           <div class="backup-box">
             <h4>حفظ نسخة احتياطية (JSON)</h4>
-            <p>يحفظ الأصناف والمبيعات والمصروفات والهالك في ملف واحد على جهازك.</p>
+            <p>يحفظ الأصناف والمبيعات والمصروفات والهالك والنواقص وسجل ما تم توفيره في ملف واحد على جهازك.</p>
             <button class="btn btn-primary" id="btnExportJson">تحميل ملف النسخة</button>
           </div>
 
@@ -1592,10 +1655,10 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       }
 
-      function groupByMonth(sales, expenses, returns, closings, wastages) {
+      function groupByMonth(sales, expenses, returns, closings, wastages, shortages, shortageHistory) {
         const map = {};
         const ensure = (k) => {
-          if (!map[k]) map[k] = { sales: [], expenses: [], returns: [], closings: [], wastages: [] };
+          if (!map[k]) map[k] = { sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [] };
           return map[k];
         };
         (sales || []).forEach(x => ensure(getMonthKey(x.date)).sales.push(x));
@@ -1603,6 +1666,8 @@
         (returns || []).forEach(x => ensure(getMonthKey(x.date)).returns.push(x));
         (closings || []).forEach(x => ensure(getMonthKey(x.date)).closings.push(x));
         (wastages || []).forEach(x => ensure(getMonthKey(x.date)).wastages.push(x));
+        (shortages || []).forEach(x => ensure(getMonthKey(x.date)).shortages.push(x));
+        (shortageHistory || []).forEach(x => ensure(getMonthKey(x.date)).shortageHistory.push(x));
         return map;
       }
 
@@ -1653,7 +1718,7 @@
         });
         oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
         if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
-        ['sales', 'expenses', 'returns', 'closings', 'wastages'].forEach(type => {
+        ['sales', 'expenses', 'returns', 'closings', 'wastages', 'shortages', 'shortageHistory'].forEach(type => {
           const before = new Set((base[type] || []).map(x => x.id));
           const after = new Set((state[type] || []).map(x => x.id));
           const add = (x, op) => {
@@ -1701,11 +1766,13 @@
         monthsStarted = true;
         monthsCol.onSnapshot(q => {
           if (q.empty && q.metadata.fromCache) return;
-          const sales = [], expenses = [], returns = [], wastages = [];
+          const sales = [], expenses = [], returns = [], wastages = [], shortages = [], shortageHistory = [];
           q.forEach(d => returns.push(...(d.data().returns || [])));
           const closings = [];
           q.forEach(d => closings.push(...(d.data().closings || [])));
           q.forEach(d => wastages.push(...(d.data().wastages || [])));
+          q.forEach(d => shortages.push(...(d.data().shortages || [])));
+          q.forEach(d => shortageHistory.push(...(d.data().shortageHistory || [])));
           q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); });
           const newest = (a, b) => new Date(b.date) - new Date(a.date);
           state.sales = sales.sort(newest);
@@ -1713,6 +1780,8 @@
           state.returns = returns.sort(newest);
           state.closings = closings.sort(newest);
           state.wastages = wastages.sort(newest);
+          state.shortages = shortages.sort(newest);
+          state.shortageHistory = shortageHistory.sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
           applyRemote();
         }, onSyncError);
       }
@@ -1746,7 +1815,7 @@
                 schemaVersion: 3
               });
               // بيانات قديمة جدًا كانت جوه المستند الرئيسي، أو أول تشغيل للسحابة
-              const g = groupByMonth(d ? d.sales : (state.isDemo ? [] : state.sales), d ? d.expenses : (state.isDemo ? [] : state.expenses), d ? d.returns : (state.isDemo ? [] : state.returns), d ? d.closings : (state.isDemo ? [] : state.closings), d ? d.wastages : (state.isDemo ? [] : state.wastages));
+              const g = groupByMonth(d ? d.sales : (state.isDemo ? [] : state.sales), d ? d.expenses : (state.isDemo ? [] : state.expenses), d ? d.returns : (state.isDemo ? [] : state.returns), d ? d.closings : (state.isDemo ? [] : state.closings), d ? d.wastages : (state.isDemo ? [] : state.wastages), state.shortages, state.shortageHistory);
               Object.keys(g).forEach(mk => {
                 const data = {};
                 if (g[mk].sales.length) data.sales = firebase.firestore.FieldValue.arrayUnion(...g[mk].sales);
@@ -1754,6 +1823,8 @@
                 if (g[mk].returns.length) data.returns = firebase.firestore.FieldValue.arrayUnion(...g[mk].returns);
                 if (g[mk].closings.length) data.closings = firebase.firestore.FieldValue.arrayUnion(...g[mk].closings);
                 if (g[mk].wastages.length) data.wastages = firebase.firestore.FieldValue.arrayUnion(...g[mk].wastages);
+                if (g[mk].shortages.length) data.shortages = firebase.firestore.FieldValue.arrayUnion(...g[mk].shortages);
+                if (g[mk].shortageHistory.length) data.shortageHistory = firebase.firestore.FieldValue.arrayUnion(...g[mk].shortageHistory);
                 tx.set(monthsCol.doc(mk), data, { merge: true });
               });
             }).then(() => { base = clone(state); }).catch(onSyncError).finally(() => { migrating = false; });
@@ -1840,7 +1911,7 @@
         { id: 'demo_6', code: '6', name: 'سماعة بلوتوث ايربودز (هاي كوبي)', category: 'سماعات', wholesale: 220, sale: 450, qty: 2, minQty: 3 }
       ];
 
-      let state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], isDemo: false };
+      let state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
       let basket = [];
       let posCategory = 'الكل';
       let paymentMethod = 'كاش';
@@ -1881,6 +1952,7 @@
                 products: parsed.products,
                 sales: parsed.sales,
                 expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastages: Array.isArray(parsed.wastages) ? parsed.wastages : [],
+                shortages: Array.isArray(parsed.shortages) ? parsed.shortages : [], shortageHistory: Array.isArray(parsed.shortageHistory) ? parsed.shortageHistory : [],
                 isDemo: !!parsed.isDemo,
                 inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : '1234',
                 updatedAt: Number(parsed.updatedAt) || 0
@@ -1892,7 +1964,7 @@
         state = {
           products: JSON.parse(JSON.stringify(STARTER_PRODUCTS)),
           sales: [],
-          expenses: [], returns: [], closings: [], wastages: [],
+          expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [],
           isDemo: true,
           inventoryPin: '1234'
         };
@@ -2105,6 +2177,7 @@
         renderSales();
         renderExpenses();
         renderWastage();
+        renderShortages();
       }
 
       function renderDashboard() {
@@ -2567,6 +2640,44 @@
         downloadFile('\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\n'),
           'king_of_screens_wastage.csv', 'text/csv;charset=utf-8;');
         showToast('تم تصدير سجل الهالك CSV.', 'success');
+      }
+
+      function renderShortages() {
+        const active = (state.shortages || []).slice().sort((a,b) => new Date(b.date) - new Date(a.date));
+        const history = (state.shortageHistory || []).slice().sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
+        document.getElementById('shortageActiveCount').textContent = active.length;
+        document.getElementById('shortageHistoryCount').textContent = history.length;
+        const row = (x, done) => `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(x.name)} <span style="color:var(--accent-dark);font-size:12px;">× ${Number(x.qty) || 1}</span></div><div class="shortage-meta">${escapeHtml(x.category || 'أخرى')} • ${fmtDate(done ? (x.fulfilledAt || x.date) : x.date)}${done ? ' • تم توفيرها' : ''}${x.note ? ' • ' + escapeHtml(x.note) : ''}</div></div>${done ? '<span style="color:var(--green);font-weight:900;">✓ تم</span>' : `<button class="shortage-done" type="button" title="تم توفير الحاجة" aria-label="تم توفير الحاجة" data-shortage-done="${escapeHtml(x.id)}">✓</button>`}</div>`;
+        document.getElementById('shortageActiveList').innerHTML = active.length ? active.map(x => row(x, false)).join('') : '<div class="empty-state">مفيش نواقص مسجلة حالياً. أي حاجة زبون يطلبها ومش موجودة، ضيفها من فوق.</div>';
+        document.getElementById('shortageHistoryList').innerHTML = history.length ? history.map(x => row(x, true)).join('') : '<div class="empty-state">لسه مفيش حاجات تم توفيرها.</div>';
+      }
+
+      function addShortage() {
+        const name = document.getElementById('shortageName').value.trim();
+        const category = document.getElementById('shortageCategory').value;
+        const qty = Math.floor(Number(document.getElementById('shortageQty').value));
+        const note = document.getElementById('shortageNote').value.trim();
+        if (!name) { showToast('اكتب اسم الحاجة المطلوبة الأول.', 'error'); document.getElementById('shortageName').focus(); return; }
+        if (!Number.isFinite(qty) || qty < 1) { showToast('اكتب كمية صحيحة أكبر من صفر.', 'error'); return; }
+        state.shortages = state.shortages || [];
+        state.shortages.unshift({ id: 'sh_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7), name, category, qty, note, date: new Date().toISOString() });
+        document.getElementById('shortageName').value = '';
+        document.getElementById('shortageQty').value = '1';
+        document.getElementById('shortageNote').value = '';
+        saveState(); renderShortages();
+        showToast('اتضافت الحاجة لقائمة النواقص.', 'success');
+        document.getElementById('shortageName').focus();
+      }
+
+      function fulfillShortage(id) {
+        const idx = (state.shortages || []).findIndex(x => x.id === id);
+        if (idx < 0) return;
+        const item = state.shortages.splice(idx, 1)[0];
+        item.fulfilledAt = new Date().toISOString();
+        state.shortageHistory = state.shortageHistory || [];
+        state.shortageHistory.unshift(item);
+        saveState(); renderShortages();
+        showToast('تمام، اتنقلت لسجل الحاجات اللي تم توفيرها.', 'success');
       }
 
       function renderExpenses() {
@@ -3128,6 +3239,7 @@
             products: parsed.products,
             sales: parsed.sales,
             expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastages: Array.isArray(parsed.wastages) ? parsed.wastages : [],
+                shortages: Array.isArray(parsed.shortages) ? parsed.shortages : [], shortageHistory: Array.isArray(parsed.shortageHistory) ? parsed.shortageHistory : [],
             isDemo: false,
             inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : (state.inventoryPin || '1234')
           };
@@ -3236,6 +3348,9 @@
       document.getElementById('wasteProduct').addEventListener('change', updateWastageVariantOptions);
       document.getElementById('wasteVariant').addEventListener('change', updateWastageStockHint);
       document.getElementById('btnRecordWastage').addEventListener('click', recordWastage);
+      document.getElementById('btnAddShortage').addEventListener('click', addShortage);
+      document.getElementById('shortageName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addShortage(); } });
+      document.getElementById('shortageActiveList').addEventListener('click', e => { const b = e.target.closest('[data-shortage-done]'); if (b) fulfillShortage(b.dataset.shortageDone); });
       document.getElementById('btnUnlockWastageReport').addEventListener('click', () => {
         requireInventoryAccess(() => { wasteReportUnlocked = true; renderWastage(); });
       });
@@ -3290,7 +3405,7 @@
 
       document.getElementById('btnClearDemo').addEventListener('click', () => {
         askConfirm('البدء على نظافة', 'هيتم مسح الأصناف التجريبية عشان تدخل بضاعتك الحقيقية. متأكد؟', () => {
-          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], isDemo: false };
+          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم مسح البيانات التجريبية، ضيف بضاعتك دلوقتي.', 'success');
         });
@@ -3350,7 +3465,7 @@
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
         requireInventoryAccess(() => askConfirm('تصفير البرنامج بالكامل', 'هيتم مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
-          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], isDemo: false };
+          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم تصفير البرنامج.', 'success');
         }));

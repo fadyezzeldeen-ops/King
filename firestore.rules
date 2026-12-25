@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /stores/{document=**} {
       // حط إيميلك مكان اللي تحت
-      allow read, write: if request.auth != null && request.auth.token.email == 'YOUR_EMAIL@example.com';
+      allow read, write: if request.auth != null && request.auth.token.email == 'fadyezzeldeen@gmail.com';
     }
   }
 }

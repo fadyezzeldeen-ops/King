@@ -798,6 +798,13 @@
       .tab-btn { white-space:nowrap; flex:1 0 auto; justify-content:center; }
       #goBill.show { display:block; position:fixed; bottom:calc(60px + env(safe-area-inset-bottom, 0px)); right:12px; left:12px; z-index:44; padding:13px; font-size:15px; }
     }
+    .form-grid > * { min-width:0; }
+    .form-grid .input, .form-grid .select { width:100%; min-width:0; }
+    .v-row { display:flex; gap:6px; margin-bottom:6px; align-items:center; }
+    .v-row .v-name { flex:1; width:auto; min-width:0; }
+    .form-grid .v-row .v-qty { width:80px; flex:none; }
+    .v-pick { display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:8px; min-height:46px; }
+    .v-pick:disabled { opacity:.45; }
   </style>
 </head>
 <body>
@@ -978,6 +985,52 @@
             </thead>
             <tbody id="invTableBody"></tbody>
           </table>
+        </div>
+
+        <div class="card" style="margin-top:14px;border:1px solid #fecaca;">
+          <div class="card-header">
+            <h2 class="card-title">تسجيل هالك / تالف</h2>
+            <span class="badge badge-red">يخصم من المخزون فقط</span>
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">لو قطعة اتقطعت أو باظت أو ضاعت، سجّلها هنا. مش هتتحسب مبيعات ولا مصروف نقدي، وقيمتها هتظهر في تقرير الهالك.</p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="wasteProduct">الصنف</label>
+              <select id="wasteProduct" class="select"></select>
+            </div>
+            <div class="form-group" id="wasteVariantGroup" style="display:none;">
+              <label for="wasteVariant">الموديل</label>
+              <select id="wasteVariant" class="select"></select>
+            </div>
+            <div class="form-group">
+              <label for="wasteQty">الكمية الهالكة</label>
+              <input type="number" id="wasteQty" class="input" min="1" step="1" value="1" />
+            </div>
+            <div class="form-group">
+              <label for="wasteReason">السبب</label>
+              <select id="wasteReason" class="select">
+                <option value="تالف / مكسور">تالف / مكسور</option>
+                <option value="عيب صناعة">عيب صناعة</option>
+                <option value="مفقود">مفقود</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="wasteNote">ملاحظة (اختياري)</label>
+              <input type="text" id="wasteNote" class="input" placeholder="مثال: اتقطع أثناء العرض" />
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn btn-danger" id="btnSaveWastage">تسجيل الهالك وخصمه</button>
+            <strong id="wasteStockHint" style="font-size:12px;color:var(--muted);"></strong>
+          </div>
+          <div id="wastageSummary" style="margin-top:14px;"></div>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table style="min-width:600px;">
+              <thead><tr><th>التاريخ</th><th>الصنف / الموديل</th><th>الكمية</th><th>السبب</th><th>قيمة التكلفة</th></tr></thead>
+              <tbody id="wastageTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -1211,6 +1264,14 @@
             <label for="prodMinQty">تنبيه النواقص عند</label>
             <input type="number" id="prodMinQty" class="input" min="0" step="1" value="3" />
           </div>
+          <div class="form-group full">
+            <label><input type="checkbox" id="prodHasVariants" /> الصنف ده ليه موديلات</label>
+            <div id="variantsBox" style="display:none;margin-top:8px;">
+              <div id="variantRows"></div>
+              <button type="button" class="btn btn-sm btn-outline" id="btnAddVariant">+ موديل</button>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">اكتب كل موديل وعدده. الباركود واحد للصنف كله، وعند البيع امسح الباركود واختار الموديل. المخزون بيتخصم من الموديل اللي اتباع.</div>
+            </div>
+          </div>
         </div>
         <div class="profit-preview" id="profitPreview">المكسب للقطعة: 0 ج.م (0%)</div>
       </div>
@@ -1368,6 +1429,10 @@
       <div class="modal-body">
         <input type="hidden" id="restockId" />
         <p id="restockName" style="font-weight:800;font-size:14.5px;"></p>
+        <div class="form-group" id="restockVariantGroup" style="display:none;">
+          <label for="restockVariant">أنهي موديل؟</label>
+          <select id="restockVariant" class="select"></select>
+        </div>
         <div class="form-group">
           <label for="restockQty">هتزود كام قطعة؟</label>
           <input type="number" id="restockQty" class="input" min="1" step="1" value="10" />
@@ -1381,6 +1446,17 @@
         <button class="btn btn-outline" data-close="restockModal">إلغاء</button>
         <button class="btn btn-green" id="btnConfirmRestock">إضافة للمخزن</button>
       </div>
+    </div>
+  </div>
+
+  <!-- VARIANT PICKER -->
+  <div class="modal-backdrop" id="variantModal">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-header">
+        <h3 id="variantTitle"></h3>
+        <button class="modal-close" data-close="variantModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body" id="variantList" style="max-height:60vh;overflow-y:auto;"></div>
     </div>
   </div>
 
@@ -1559,12 +1635,23 @@
           if (!o) { main['productsMap.' + p.id] = p; return; }
           Object.keys(p).forEach(f => {
             if (p[f] === o[f]) return;
+            if (f === 'variants') {
+              const a = o.variants, b = p.variants, path = 'productsMap.' + p.id + '.variants';
+              if (!a || !b) { if (a || b) main[path] = b || null; return; }
+              Object.keys(a).forEach(v => { if (!b[v]) main[path + '.' + v] = FV.delete(); });
+              Object.keys(b).forEach(v => {
+                if (!a[v]) { main[path + '.' + v] = b[v]; return; }
+                if (b[v].name !== a[v].name) main[path + '.' + v + '.name'] = b[v].name;
+                if (b[v].qty !== a[v].qty) main[path + '.' + v + '.qty'] = FV.increment(Number(b[v].qty) - Number(a[v].qty));
+              });
+              return;
+            }
             main['productsMap.' + p.id + '.' + f] = f === 'qty' ? FV.increment(Number(p.qty) - Number(o.qty)) : p[f];
           });
         });
         oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
         if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
-        ['sales', 'expenses', 'returns', 'closings'].forEach(type => {
+        ['sales', 'expenses', 'returns', 'closings', 'wastage'].forEach(type => {
           const before = new Set((base[type] || []).map(x => x.id));
           const after = new Set((state[type] || []).map(x => x.id));
           const add = (x, op) => {
@@ -1597,6 +1684,7 @@
       }
 
       function applyRemote() {
+        state.products.forEach(sumV);
         base = clone(state);
         storeLocal();
         renderAll();
@@ -1611,15 +1699,16 @@
         monthsStarted = true;
         monthsCol.onSnapshot(q => {
           if (q.empty && q.metadata.fromCache) return;
-          const sales = [], expenses = [], returns = [];
+          const sales = [], expenses = [], returns = [], wastage = [];
           q.forEach(d => returns.push(...(d.data().returns || [])));
           const closings = [];
           q.forEach(d => closings.push(...(d.data().closings || [])));
-          q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); });
+          q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); wastage.push(...(d.data().wastage || [])); });
           const newest = (a, b) => new Date(b.date) - new Date(a.date);
           state.sales = sales.sort(newest);
           state.expenses = expenses.sort(newest);
           state.returns = returns.sort(newest);
+          state.wastage = wastage.sort(newest);
           state.closings = closings.sort(newest);
           applyRemote();
         }, onSyncError);
@@ -1747,7 +1836,7 @@
         { id: 'demo_6', code: '6', name: 'سماعة بلوتوث ايربودز (هاي كوبي)', category: 'سماعات', wholesale: 220, sale: 450, qty: 2, minQty: 3 }
       ];
 
-      let state = { products: [], sales: [], expenses: [], isDemo: false };
+      let state = { products: [], sales: [], expenses: [], wastage: [], isDemo: false };
       let basket = [];
       let posCategory = 'الكل';
       let paymentMethod = 'كاش';
@@ -1761,6 +1850,21 @@
       }
       let lastSalesDayKey = getLocalDayKey();
 
+      // الموديلات: p.variants = { id: { name, qty, n } } و p.qty دايمًا مجموعهم
+      const vList = (p) => Object.entries((p && p.variants) || {}).filter(([, v]) => v && v.name)
+        .map(([id, v]) => ({ id, name: v.name, qty: Number(v.qty) || 0, n: v.n || 0 })).sort((a, b) => a.n - b.n);
+      const hasV = (p) => vList(p).length > 0;
+      const sumV = (p) => { if (hasV(p)) p.qty = vList(p).reduce((t, v) => t + v.qty, 0); };
+      const stockOf = (p, vid) => vid ? ((vList(p).find(v => v.id === vid) || {}).qty || 0) : (Number(p.qty) || 0);
+      const lowRows = (p) => (hasV(p) ? vList(p) : [{ id: '', name: '', qty: Number(p.qty) || 0 }])
+        .filter(v => v.qty <= (Number(p.minQty) || 0)).map(v => ({ p, qty: v.qty, label: v.name ? p.name + ' - ' + v.name : p.name }));
+      const newVid = () => 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      function changeStock(p, vid, delta) {
+        if (vid && p.variants && p.variants[vid]) p.variants[vid].qty = (Number(p.variants[vid].qty) || 0) + delta;
+        p.qty = (Number(p.qty) || 0) + delta;
+        sumV(p);
+      }
+
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -1770,7 +1874,7 @@
               state = {
                 products: parsed.products,
                 sales: parsed.sales,
-                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [],
+                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastage: Array.isArray(parsed.wastage) ? parsed.wastage : [],
                 isDemo: !!parsed.isDemo,
                 inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : '1234',
                 updatedAt: Number(parsed.updatedAt) || 0
@@ -1783,6 +1887,7 @@
           products: JSON.parse(JSON.stringify(STARTER_PRODUCTS)),
           sales: [],
           expenses: [],
+          wastage: [],
           isDemo: true,
           inventoryPin: '1234'
         };
@@ -1988,6 +2093,68 @@
       }
 
       // Render
+
+      function renderWastage() {
+        const productSelect = document.getElementById('wasteProduct');
+        if (!productSelect) return;
+        const current = productSelect.value;
+        productSelect.innerHTML = state.products.map(p =>
+          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${Number(p.qty)||0} قطعة)</option>`
+        ).join('') || '<option value="">لا توجد أصناف</option>';
+        if (state.products.some(p => p.id === current)) productSelect.value = current;
+        updateWastageVariantOptions();
+        const list = state.wastage || [];
+        const totalQty = list.reduce((n, x) => n + (Number(x.qty)||0), 0);
+        const totalCost = list.reduce((n, x) => n + (Number(x.cost)||0), 0);
+        document.getElementById('wastageSummary').innerHTML =
+          `<div class="kpi-grid"><div class="kpi-card red"><div class="kpi-label">إجمالي قطع الهالك</div><div class="kpi-value">${totalQty}</div></div><div class="kpi-card"><div class="kpi-label">تكلفة الهالك (سعر الشراء)</div><div class="kpi-value">${fmtMoney(totalCost)}</div></div></div>`;
+        const tbody = document.getElementById('wastageTableBody');
+        tbody.innerHTML = list.length ? list.slice(0,100).map(x =>
+          `<tr><td>${fmtDate(x.date)}</td><td>${escapeHtml(x.name || '')}</td><td>${Number(x.qty)||0}</td><td>${escapeHtml(x.reason || '')}${x.note ? `<div style="font-size:11px;color:var(--muted);">${escapeHtml(x.note)}</div>` : ''}</td><td>${fmtMoney(x.cost)}</td></tr>`
+        ).join('') : '<tr><td colspan="5" class="empty-state">لسه مفيش هالك متسجل.</td></tr>';
+      }
+
+      function updateWastageVariantOptions() {
+        const p = state.products.find(x => x.id === document.getElementById('wasteProduct').value);
+        const group = document.getElementById('wasteVariantGroup');
+        const select = document.getElementById('wasteVariant');
+        if (!p) { group.style.display = 'none'; document.getElementById('wasteStockHint').textContent = ''; return; }
+        group.style.display = hasV(p) ? '' : 'none';
+        select.innerHTML = hasV(p) ? vList(p).map(v =>
+          `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)} — المتاح ${Number(v.qty)||0}</option>`
+        ).join('') : '';
+        const vid = hasV(p) ? select.value : '';
+        const available = stockOf(p, vid);
+        document.getElementById('wasteStockHint').textContent = `المتاح: ${available} قطعة`;
+      }
+
+      function saveWastage() {
+        const pid = document.getElementById('wasteProduct').value;
+        const p = state.products.find(x => x.id === pid);
+        const vid = p && hasV(p) ? document.getElementById('wasteVariant').value : '';
+        const qty = parseInt(document.getElementById('wasteQty').value, 10);
+        if (!p || !Number.isInteger(qty) || qty < 1) { showToast('اختار الصنف واكتب كمية صحيحة.', 'error'); return; }
+        const available = stockOf(p, vid);
+        if (qty > available) { showToast(`الكمية المطلوبة أكبر من المتاح (${available}).`, 'error'); return; }
+        const v = hasV(p) ? vList(p).find(x => x.id === vid) : null;
+        const name = v ? `${p.name} - ${v.name}` : p.name;
+        askConfirm('تأكيد تسجيل الهالك', `هيتم خصم ${qty} قطعة من "${name}" وتسجيل تكلفتها ${fmtMoney(qty * Number(p.wholesale || 0))}. متأكد؟`, () => {
+          changeStock(p, vid, -qty);
+          state.wastage = state.wastage || [];
+          state.wastage.unshift({
+            id: 'w_' + Date.now() + '_' + Math.floor(Math.random()*10000),
+            productId: p.id, ...(vid ? { variantId: vid } : {}),
+            name, qty, reason: document.getElementById('wasteReason').value,
+            note: document.getElementById('wasteNote').value.trim(),
+            cost: qty * (Number(p.wholesale) || 0), date: new Date().toISOString()
+          });
+          document.getElementById('wasteQty').value = 1;
+          document.getElementById('wasteNote').value = '';
+          saveState(); renderAll();
+          showToast('تم تسجيل الهالك وخصمه من المخزون.', 'success');
+        });
+      }
+
       function renderAll() {
         document.getElementById('demoNotice').style.display = state.isDemo ? 'flex' : 'none';
         renderDashboard();
@@ -1995,13 +2162,14 @@
         renderInventory();
         renderSales();
         renderExpenses();
+        renderWastage();
       }
 
       function renderDashboard() {
         const totalStockQty = state.products.reduce((s, p) => s + (Number(p.qty) || 0), 0);
         const totalWholesaleVal = state.products.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.wholesale) || 0), 0);
         const totalPotentialSale = state.products.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.sale) || 0), 0);
-        const lowStockItems = state.products.filter(p => Number(p.qty) <= Number(p.minQty));
+        const lowStockItems = state.products.flatMap(lowRows);
 
         const totalSalesRev = filterByDate(state.sales, 'today').reduce((s, x) => s + (Number(x.total) || 0), 0);
         const grossProfit = filterByDate(state.sales, 'today').reduce((s, x) => s + (Number(x.profit) || 0), 0);
@@ -2040,16 +2208,16 @@
         if (!lowStockItems.length) {
           lowBox.innerHTML = '<div class="empty-state">مفيش نواقص حالياً — كل الأصناف متوفرة.</div>';
         } else {
-          lowBox.innerHTML = lowStockItems.sort((a, b) => a.qty - b.qty).map(p => {
-            const isOut = Number(p.qty) === 0;
+          lowBox.innerHTML = lowStockItems.sort((a, b) => a.qty - b.qty).map(({ p, qty, label }) => {
+            const isOut = qty === 0;
             return `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);">
                 <div>
-                  <div style="font-weight:800;font-size:13px;">${escapeHtml(p.name)}</div>
+                  <div style="font-weight:800;font-size:13px;">${escapeHtml(label)}</div>
                   <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(p.code || '')} • ${escapeHtml(p.category)}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
-                  <span class="badge ${isOut ? 'badge-red' : 'badge-amber'}">${isOut ? 'خلص' : 'متبقي ' + p.qty}</span>
+                  <span class="badge ${isOut ? 'badge-red' : 'badge-amber'}">${isOut ? 'خلص' : 'متبقي ' + qty}</span>
                   <button class="btn btn-sm btn-outline" data-restock="${escapeHtml(p.id)}">تزويد +</button>
                 </div>
               </div>`;
@@ -2134,17 +2302,17 @@
             <div class="basket-row">
               <div class="basket-top">
                 <strong style="font-size:13px;">${escapeHtml(item.name)}</strong>
-                <button class="btn btn-sm btn-danger" style="padding:2px 7px;" data-basket-rm="${escapeHtml(item.id)}">&times;</button>
+                <button class="btn btn-sm btn-danger" style="padding:2px 7px;" data-basket-rm="${escapeHtml(item.key)}">&times;</button>
               </div>
               <div class="basket-controls">
                 <div class="qty-box">
-                  <button data-basket-dec="${escapeHtml(item.id)}">−</button>
+                  <button data-basket-dec="${escapeHtml(item.key)}">−</button>
                   <span>${item.qty}</span>
-                  <button data-basket-inc="${escapeHtml(item.id)}">+</button>
+                  <button data-basket-inc="${escapeHtml(item.key)}">+</button>
                 </div>
                 <div style="display:flex;align-items:center;gap:5px;">
                   <span style="font-size:11.5px;color:var(--muted);">السعر:</span>
-                  <input type="number" class="price-override" min="0" step="0.5" value="${item.salePrice}" data-basket-price="${escapeHtml(item.id)}" />
+                  <input type="number" class="price-override" min="0" step="0.5" value="${item.salePrice}" data-basket-price="${escapeHtml(item.key)}" />
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
@@ -2184,9 +2352,10 @@
           const qty = Number(p.qty) || 0;
           const minQ = Number(p.minQty) || 0;
           let matchStock = true;
-          if (fStock === 'in') matchStock = qty > minQ;
-          if (fStock === 'low') matchStock = qty > 0 && qty <= minQ;
-          if (fStock === 'out') matchStock = qty === 0;
+          const qs = hasV(p) ? vList(p).map(v => v.qty) : [qty];
+          if (fStock === 'in') matchStock = qs.some(n => n > minQ);
+          if (fStock === 'low') matchStock = qs.some(n => n > 0 && n <= minQ);
+          if (fStock === 'out') matchStock = qs.some(n => n === 0);
           return matchQ && matchCat && matchStock;
         });
 
@@ -2208,6 +2377,7 @@
               <td>
                 <strong>${escapeHtml(p.name)}</strong>
                 <div style="font-size:11px;color:var(--muted);font-family:monospace;">${escapeHtml(p.code || 'بدون كود')}</div>
+                ${vList(p).map(v => `<span class="badge ${v.qty === 0 ? 'badge-red' : v.qty <= Number(p.minQty) ? 'badge-amber' : 'badge-gray'}" style="margin:2px 0 0 2px;">${escapeHtml(v.name)}: ${v.qty}</span>`).join('')}
               </td>
               <td><span class="badge badge-gray">${escapeHtml(p.category)}</span></td>
               <td>${fmtMoney(w)}</td>
@@ -2538,10 +2708,11 @@
           input.select();
           return;
         }
-        addToBasket(match.id);
-        beep(true);
-        showToast(`تمت إضافة: ${match.name}`, 'success');
         input.value = '';
+        beep(true);
+        if (hasV(match)) { input.blur(); openVariantPicker(match.id, 'basket'); return; }
+        addToBasket(match.id);
+        showToast(`تمت إضافة: ${match.name}`, 'success');
         input.focus();
       }
 
@@ -2556,6 +2727,7 @@
         document.getElementById('prodSale').value = '';
         document.getElementById('prodQty').value = '';
         document.getElementById('prodMinQty').value = '3';
+        fillVariantForm(null);
         updateProfitPreview();
         openModal('productModal');
       }
@@ -2572,8 +2744,64 @@
         document.getElementById('prodSale').value = p.sale;
         document.getElementById('prodQty').value = p.qty;
         document.getElementById('prodMinQty').value = p.minQty;
+        fillVariantForm(p);
         updateProfitPreview();
         openModal('productModal');
+      }
+
+      function addVariantRow(v) {
+        const row = document.createElement('div');
+        row.className = 'v-row';
+        row.dataset.vid = v ? v.id : newVid();
+        row.innerHTML = '<input type="text" class="input v-name" placeholder="الموديل (مثال: 13 برو ماكس)" /><input type="number" class="input v-qty" min="0" step="1" placeholder="العدد" /><button type="button" class="btn btn-sm btn-danger" aria-label="مسح الموديل">&times;</button>';
+        const [name, qty] = row.querySelectorAll('input');
+        if (v) { name.value = v.name; qty.value = v.qty; qty.dataset.orig = v.qty; }
+        row.querySelector('button').onclick = (e) => { e.stopPropagation(); row.remove(); syncVariantTotal(); };
+        row.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addVariantRow(); } };
+        document.getElementById('variantRows').appendChild(row);
+        if (!v) name.focus();
+      }
+      function syncVariantTotal() {
+        const on = document.getElementById('prodHasVariants').checked;
+        const total = document.getElementById('prodQty');
+        document.getElementById('variantsBox').style.display = on ? 'block' : 'none';
+        total.readOnly = on;
+        if (on) total.value = [...document.querySelectorAll('#variantRows .v-qty')].reduce((t, i) => t + (parseInt(i.value, 10) || 0), 0);
+      }
+      function fillVariantForm(p) {
+        document.getElementById('variantRows').innerHTML = '';
+        document.getElementById('prodHasVariants').checked = hasV(p);
+        vList(p).forEach(addVariantRow);
+        syncVariantTotal();
+      }
+      // بيرجع null لو فيه غلط. لو العدد ماتلمسش في الفورم بناخد الحالي (ممكن يكون اتباع منه من جهاز تاني)
+      function readVariantForm(old) {
+        const out = {}, names = new Set();
+        let n = 0;
+        for (const row of document.querySelectorAll('#variantRows .v-row')) {
+          const [nameEl, qtyEl] = row.querySelectorAll('input');
+          const name = nameEl.value.trim();
+          if (!name && !qtyEl.value) continue;
+          let qty = parseInt(qtyEl.value || '0', 10);
+          const cur = old && old.variants && old.variants[row.dataset.vid];
+          if (cur && qtyEl.value === qtyEl.dataset.orig) qty = Number(cur.qty) || 0;
+          if (!name || isNaN(qty) || qty < 0 || names.has(name.toLowerCase())) return null;
+          names.add(name.toLowerCase());
+          out[row.dataset.vid] = { name, qty, n: n++ };
+        }
+        return n ? out : null;
+      }
+
+      function openVariantPicker(pid, mode) {
+        const p = state.products.find(x => x.id === pid);
+        if (!p) return;
+        document.getElementById('variantTitle').textContent = p.name + ' - اختار الموديل';
+        document.getElementById('variantList').innerHTML = vList(p).map(v => {
+          const line = basket.find(b => b.key === pid + '|' + v.id);
+          const left = v.qty - (mode === 'basket' && line ? line.qty : 0);
+          return `<button class="btn btn-outline v-pick" data-pick="${escapeHtml(v.id)}" data-pid="${escapeHtml(pid)}" data-mode="${mode}" ${left <= 0 ? 'disabled' : ''}><span>${escapeHtml(v.name)}</span><span class="badge ${left <= 0 ? 'badge-red' : 'badge-green'}">${left <= 0 ? 'خلص' : left}</span></button>`;
+        }).join('');
+        openModal('variantModal');
       }
 
       function updateProfitPreview() {
@@ -2607,17 +2835,28 @@
           showToast('الكود ده متسجل لصنف تاني.', 'error');
           return;
         }
+        const old = state.products.find(x => x.id === id);
+        const withV = document.getElementById('prodHasVariants').checked;
+        const variants = withV ? readVariantForm(old) : null;
+        if (withV && !variants) {
+          showToast('اكتب اسم كل موديل وعدده، من غير تكرار.', 'error');
+          return;
+        }
+        const extra = variants ? { variants } : (old && old.variants ? { variants: null } : {});
         if (id) {
           const p = state.products.find(x => x.id === id);
           if (p) {
-            Object.assign(p, { name, category, code, wholesale, sale, qty, minQty });
+            Object.assign(p, { name, category, code, wholesale, sale, qty, minQty }, extra);
+            sumV(p);
+            basket = basket.filter(x => x.id !== p.id);
             showToast('تم تعديل الصنف.', 'success');
           }
         } else {
           state.products.unshift({
             id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-            name, category, code, wholesale, sale, qty, minQty
+            name, category, code, wholesale, sale, qty, minQty, ...extra
           });
+          sumV(state.products[0]);
           showToast('تمت إضافة الصنف للمخزن.', 'success');
         }
         state.isDemo = false;
@@ -2631,6 +2870,8 @@
         if (!p) return;
         document.getElementById('restockId').value = p.id;
         document.getElementById('restockName').textContent = `${p.name} (الحالي: ${p.qty} قطعة)`;
+        document.getElementById('restockVariantGroup').style.display = hasV(p) ? '' : 'none';
+        document.getElementById('restockVariant').innerHTML = vList(p).map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)} (الحالي: ${v.qty})</option>`).join('');
         document.getElementById('restockQty').value = 10;
         document.getElementById('restockWholesale').value = p.wholesale;
         openModal('restockModal');
@@ -2643,7 +2884,7 @@
         if (!addQty || addQty < 1) { showToast('أدخل كمية صحيحة.', 'error'); return; }
         const p = state.products.find(x => x.id === id);
         if (!p) return;
-        p.qty = (Number(p.qty) || 0) + addQty;
+        changeStock(p, hasV(p) ? document.getElementById('restockVariant').value : '', addQty);
         if (!isNaN(newW) && newW >= 0) p.wholesale = newW;
         saveState();
         closeModal('restockModal');
@@ -2651,19 +2892,23 @@
         renderAll();
       }
 
-      function addToBasket(id) {
+      function addToBasket(id, vid) {
         const p = state.products.find(x => x.id === id);
         if (!p || Number(p.qty) <= 0) return;
-        const existing = basket.find(b => b.id === id);
+        if (!vid && hasV(p)) { openVariantPicker(id, 'basket'); return; }
+        const key = vid ? id + '|' + vid : id;
+        const stock = stockOf(p, vid);
+        const existing = basket.find(b => b.key === key);
+        if (stock <= 0 || (existing && existing.qty >= stock)) { showToast('دي كل الكمية المتاحة بالمخزن.', 'error'); return; }
         if (existing) {
-          if (existing.qty >= Number(p.qty)) { showToast('دي كل الكمية المتاحة بالمخزن.', 'error'); return; }
           existing.qty += 1;
         } else {
+          const v = vList(p).find(x => x.id === vid);
           basket.push({
-            id: p.id, name: p.name,
+            key, id: p.id, vid: vid || '', name: v ? p.name + ' - ' + v.name : p.name,
             wholesale: Number(p.wholesale) || 0,
             salePrice: Number(p.sale) || 0,
-            qty: 1, maxQty: Number(p.qty) || 0
+            qty: 1
           });
         }
         renderBasket();
@@ -2673,7 +2918,7 @@
         if (!basket.length) { showToast('اختار صنف واحد على الأقل الأول.', 'error'); return; }
         for (const item of basket) {
           const p = state.products.find(x => x.id === item.id);
-          if (!p || Number(p.qty) < item.qty) {
+          if (!p || (hasV(p) && !item.vid) || stockOf(p, item.vid) < item.qty) {
             showToast(`الكمية المتبقية من "${item.name}" غير كافية.`, 'error');
             return;
           }
@@ -2684,14 +2929,15 @@
 
         basket.forEach(item => {
           const p = state.products.find(x => x.id === item.id);
-          p.qty = Number(p.qty) - item.qty;
+          changeStock(p, item.vid, -item.qty);
           const itemSub = item.salePrice * item.qty;
           const itemShareDiscount = t.subTotal > 0 ? (itemSub / t.subTotal) * t.discountAmt : 0;
           const itemNetTotal = Math.round((itemSub - itemShareDiscount) * 100) / 100;
           const itemProfit = Math.round((itemNetTotal - item.wholesale * item.qty) * 100) / 100;
           state.sales.unshift({
             id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-            productId: p.id, name: p.name, qty: item.qty,
+            productId: p.id, name: item.name, qty: item.qty,
+            ...(item.vid ? { variantId: item.vid } : {}),
             wholesale: item.wholesale, salePrice: item.salePrice,
             listPrice: Number(p.sale) || 0, priceOverride: item.salePrice < (Number(p.sale) || 0),
             discount: Math.round(itemShareDiscount * 100) / 100,
@@ -2707,23 +2953,27 @@
         showToast(`تم البيع (${fmtMoney(t.netTotal)} - ${paymentMethod})`, 'success');
       }
 
-      function quickSellOne(id) {
+      function quickSellOne(id, vid) {
         const p = state.products.find(x => x.id === id);
         if (!p || Number(p.qty) <= 0) return;
-        p.qty = Number(p.qty) - 1;
+        if (!vid && hasV(p)) { openVariantPicker(id, 'quick'); return; }
+        if (stockOf(p, vid) <= 0) return;
+        const v = vList(p).find(x => x.id === vid);
+        const name = v ? p.name + ' - ' + v.name : p.name;
+        changeStock(p, vid, -1);
         const salePrice = Number(p.sale) || 0;
         const wholesale = Number(p.wholesale) || 0;
         const profit = salePrice - wholesale;
         state.sales.unshift({
           id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-          productId: p.id, name: p.name, qty: 1,
+          productId: p.id, name, qty: 1, ...(vid ? { variantId: vid } : {}),
           wholesale, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
           total: salePrice, profit, payment: 'كاش',
           date: new Date().toISOString()
         });
         saveState();
         renderAll();
-        showToast(`تم بيع 1 × ${p.name} • مكسب: ${fmtMoney(profit)}`, 'success');
+        showToast(`تم بيع 1 × ${name} • مكسب: ${fmtMoney(profit)}`, 'success');
       }
 
       function refundSale(saleId) {
@@ -2733,7 +2983,15 @@
         askConfirm('تأكيد المرتجع', `هيتم إلغاء بيع "${s.name} × ${s.qty}" وإرجاع الكمية للمخزن. متأكد؟`, () => {
           if (!state.sales.some(x => x.id === saleId)) return;
           const p = state.products.find(x => x.id === s.productId);
-          if (p) p.qty = (Number(p.qty) || 0) + Number(s.qty);
+          if (p) {
+            let vid = s.variantId;
+            // الصنف اتغير بعد البيعة: رجّع القطعة في موديل ظاهر بدل ما تضيع
+            if ((vid && hasV(p) && !p.variants[vid]) || (!vid && hasV(p))) {
+              vid = vid || newVid();
+              p.variants = { ...p.variants, [vid]: { name: 'مرتجع: ' + s.name, qty: 0, n: vList(p).length } };
+            }
+            changeStock(p, vid, Number(s.qty));
+          }
           const i = state.sales.findIndex(x => x.id === saleId);
           if (i === -1) return;
           state.sales.splice(i, 1);
@@ -2777,11 +3035,12 @@
       }
 
       function exportInventoryCsv() {
-        const header = ['الكود', 'اسم الصنف', 'القسم', 'سعر الجملة', 'سعر البيع', 'المكسب للقطعة', 'الكمية المتبقية', 'قيمة المتبقي جملة'];
+        const header = ['الكود', 'اسم الصنف', 'القسم', 'سعر الجملة', 'سعر البيع', 'المكسب للقطعة', 'الكمية المتبقية', 'قيمة المتبقي جملة', 'الموديلات'];
         const rows = state.products.map(p => [
           p.code || '', p.name, p.category, p.wholesale, p.sale,
           (Number(p.sale) - Number(p.wholesale)).toFixed(2), p.qty,
-          (Number(p.qty) * Number(p.wholesale)).toFixed(2)
+          (Number(p.qty) * Number(p.wholesale)).toFixed(2),
+          vList(p).map(v => `${v.name}: ${v.qty}`).join(' | ')
         ]);
         downloadFile('\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\n'), 'king_of_screens_inventory.csv', 'text/csv;charset=utf-8;');
         showToast('تم تصدير المخزن CSV.', 'success');
@@ -2805,7 +3064,7 @@
           state = {
             products: parsed.products,
             sales: parsed.sales,
-            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [],
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastage: Array.isArray(parsed.wastage) ? parsed.wastage : [],
             isDemo: false,
             inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : (state.inventoryPin || '1234')
           };
@@ -2819,6 +3078,15 @@
       }
 
       // Events
+      document.getElementById('wasteProduct').addEventListener('change', updateWastageVariantOptions);
+      document.getElementById('wasteVariant').addEventListener('change', updateWastageVariantOptions);
+      document.getElementById('btnSaveWastage').addEventListener('click', () => requireInventoryAccess(saveWastage));
+      document.getElementById('prodHasVariants').addEventListener('change', (e) => {
+        if (e.target.checked && !document.querySelector('#variantRows .v-row')) addVariantRow();
+        syncVariantTotal();
+      });
+      document.getElementById('btnAddVariant').addEventListener('click', () => addVariantRow());
+      document.getElementById('variantRows').addEventListener('input', syncVariantTotal);
       document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
       document.body.addEventListener('click', (e) => {
@@ -2833,19 +3101,25 @@
           document.querySelectorAll('.pay-btn').forEach(b => b.classList.toggle('active', b.dataset.pay === paymentMethod));
         }
         if (target.dataset.addBasket) addToBasket(target.dataset.addBasket);
-        if (target.dataset.basketRm) { basket = basket.filter(x => x.id !== target.dataset.basketRm); renderBasket(); }
+        if (target.dataset.pick) {
+          const { pid, pick, mode } = target.dataset;
+          closeModal('variantModal');
+          if (mode === 'quick') quickSellOne(pid, pick);
+          else { addToBasket(pid, pick); document.getElementById('posBarcodeInput').focus(); }
+        }
+        if (target.dataset.basketRm) { basket = basket.filter(x => x.key !== target.dataset.basketRm); renderBasket(); }
         if (target.dataset.basketDec) {
-          const item = basket.find(x => x.id === target.dataset.basketDec);
+          const item = basket.find(x => x.key === target.dataset.basketDec);
           if (item) {
             if (item.qty > 1) item.qty -= 1;
-            else basket = basket.filter(x => x.id !== item.id);
+            else basket = basket.filter(x => x.key !== item.key);
             renderBasket();
           }
         }
         if (target.dataset.basketInc) {
-          const item = basket.find(x => x.id === target.dataset.basketInc);
-          const p = state.products.find(x => x.id === target.dataset.basketInc);
-          if (item && p && item.qty < Number(p.qty)) { item.qty += 1; renderBasket(); }
+          const item = basket.find(x => x.key === target.dataset.basketInc);
+          const p = item && state.products.find(x => x.id === item.id);
+          if (p && item.qty < stockOf(p, item.vid)) { item.qty += 1; renderBasket(); }
           else showToast('دي كل الكمية المتاحة بالمخزن.', 'error');
         }
         if (target.dataset.printBc) {
@@ -2876,7 +3150,7 @@
 
       document.getElementById('basketList').addEventListener('input', (e) => {
         if (e.target.dataset.basketPrice) {
-          const item = basket.find(x => x.id === e.target.dataset.basketPrice);
+          const item = basket.find(x => x.key === e.target.dataset.basketPrice);
           if (item) {
             const val = parseFloat(e.target.value);
             item.salePrice = isNaN(val) || val < 0 ? 0 : val;
@@ -2950,7 +3224,7 @@
 
       document.getElementById('btnClearDemo').addEventListener('click', () => {
         askConfirm('البدء على نظافة', 'هيتم مسح الأصناف التجريبية عشان تدخل بضاعتك الحقيقية. متأكد؟', () => {
-          state = { products: [], sales: [], expenses: [], isDemo: false };
+          state = { products: [], sales: [], expenses: [], wastage: [], isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم مسح البيانات التجريبية، ضيف بضاعتك دلوقتي.', 'success');
         });
@@ -3010,7 +3284,7 @@
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
         requireInventoryAccess(() => askConfirm('تصفير البرنامج بالكامل', 'هيتم مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
-          state = { products: [], sales: [], expenses: [], isDemo: false };
+          state = { products: [], sales: [], expenses: [], wastage: [], isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم تصفير البرنامج.', 'success');
         }));

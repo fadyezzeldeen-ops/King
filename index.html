@@ -818,6 +818,8 @@
     .shortage-item .shortage-meta { color:var(--muted); font-size:11.5px; margin-top:3px; }
     .shortage-done { width:38px; height:38px; flex:0 0 38px; border:0; border-radius:10px; background:var(--green-soft); color:var(--green); font-size:21px; font-weight:900; cursor:pointer; }
     .shortage-done:hover { background:#d1fae5; }
+    .shortage-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .shortage-stock-btn { white-space:nowrap; }
     .shortage-count { display:inline-flex; align-items:center; justify-content:center; min-width:25px; height:25px; padding:0 7px; border-radius:20px; background:var(--amber-soft); color:var(--amber); font-size:12px; font-weight:900; }
     .shortage-history { margin-top:18px; }
     .shortage-history summary { cursor:pointer; font-weight:800; padding:10px 0; color:#475569; }
@@ -1508,6 +1510,41 @@
       <div class="modal-footer">
         <button class="btn btn-outline" data-close="restockModal">إلغاء</button>
         <button class="btn btn-green" id="btnConfirmRestock">إضافة للمخزن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD A FULFILLED SHORTAGE TO INVENTORY (OWNER PASSWORD REQUIRED) -->
+  <div class="modal-backdrop" id="shortageStockModal">
+    <div class="modal" style="max-width:430px;">
+      <div class="modal-header">
+        <h3>توفير الحاجة وإضافتها للمخزن 🔒</h3>
+        <button class="modal-close" data-close="shortageStockModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="hidden" id="shortageStockId" />
+        <p id="shortageStockName" style="font-weight:800;margin:0;"></p>
+        <div class="form-group">
+          <label for="shortageStockProduct">الصنف الموجود في المخزن</label>
+          <select id="shortageStockProduct" class="select"><option value="">اختر الصنف</option></select>
+        </div>
+        <div class="form-group" id="shortageStockVariantGroup" style="display:none;">
+          <label for="shortageStockVariant">الموديل</label>
+          <select id="shortageStockVariant" class="select"><option value="">اختر الموديل</option></select>
+        </div>
+        <div class="form-group">
+          <label for="shortageStockQty">الكمية اللي وصلت</label>
+          <input type="number" id="shortageStockQty" class="input" min="1" step="1" value="1" />
+        </div>
+        <div class="form-group">
+          <label for="shortageStockWholesale">سعر الشراء للقطعة (اختياري، اتركه كما هو لو لم يتغير)</label>
+          <input type="number" id="shortageStockWholesale" class="input" min="0" step="0.5" />
+        </div>
+        <div class="notice" style="margin:0;">اختار الصنف والموديل الصحيحين. لو الصنف مش موجود، أضِفه للمخزن أولاً. سيتم زيادة المخزون فقط دون تسجيل مبيعة أو إيراد.</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="shortageStockModal">إلغاء</button>
+        <button class="btn btn-green" id="btnConfirmShortageStock">تأكيد الإضافة للمخزن</button>
       </div>
     </div>
   </div>
@@ -2647,7 +2684,7 @@
         const history = (state.shortageHistory || []).slice().sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
         document.getElementById('shortageActiveCount').textContent = active.length;
         document.getElementById('shortageHistoryCount').textContent = history.length;
-        const row = (x, done) => `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(x.name)} <span style="color:var(--accent-dark);font-size:12px;">× ${Number(x.qty) || 1}</span></div><div class="shortage-meta">${escapeHtml(x.category || 'أخرى')} • ${fmtDate(done ? (x.fulfilledAt || x.date) : x.date)}${done ? ' • تم توفيرها' : ''}${x.note ? ' • ' + escapeHtml(x.note) : ''}</div></div>${done ? '<span style="color:var(--green);font-weight:900;">✓ تم</span>' : `<button class="shortage-done" type="button" title="تم توفير الحاجة" aria-label="تم توفير الحاجة" data-shortage-done="${escapeHtml(x.id)}">✓</button>`}</div>`;
+        const row = (x, done) => `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(x.name)} <span style="color:var(--accent-dark);font-size:12px;">× ${Number(x.qty) || 1}</span></div><div class="shortage-meta">${escapeHtml(x.category || 'أخرى')} • ${fmtDate(done ? (x.fulfilledAt || x.date) : x.date)}${done ? ' • تم توفيرها' : ''}${x.stockAdded ? ' • أضيفت للمخزن' : ''}${x.note ? ' • ' + escapeHtml(x.note) : ''}</div></div>${done ? '<span style="color:var(--green);font-weight:900;">✓ تم</span>' : `<div class="shortage-actions"><button class="shortage-done" type="button" title="تم توفير الحاجة فقط" aria-label="تم توفير الحاجة فقط" data-shortage-done="${escapeHtml(x.id)}">✓</button><button class="btn btn-sm btn-outline shortage-stock-btn" type="button" data-shortage-stock="${escapeHtml(x.id)}">إضافة للمخزن 🔒</button></div>`}</div>`;
         document.getElementById('shortageActiveList').innerHTML = active.length ? active.map(x => row(x, false)).join('') : '<div class="empty-state">مفيش نواقص مسجلة حالياً. أي حاجة زبون يطلبها ومش موجودة، ضيفها من فوق.</div>';
         document.getElementById('shortageHistoryList').innerHTML = history.length ? history.map(x => row(x, true)).join('') : '<div class="empty-state">لسه مفيش حاجات تم توفيرها.</div>';
       }
@@ -2674,10 +2711,91 @@
         if (idx < 0) return;
         const item = state.shortages.splice(idx, 1)[0];
         item.fulfilledAt = new Date().toISOString();
+        item.fulfillmentType = 'manual';
         state.shortageHistory = state.shortageHistory || [];
         state.shortageHistory.unshift(item);
         saveState(); renderShortages();
         showToast('تمام، اتنقلت لسجل الحاجات اللي تم توفيرها.', 'success');
+      }
+
+      function openShortageStockModal(id) {
+        const shortage = (state.shortages || []).find(x => x.id === id);
+        if (!shortage) return;
+        if ((state.shortageHistory || []).some(x => x.id === id && x.stockAdded)) {
+          showToast('الحاجة دي اتضافت للمخزن بالفعل.', 'error');
+          return;
+        }
+        document.getElementById('shortageStockId').value = id;
+        document.getElementById('shortageStockName').textContent = `${shortage.name} — الكمية المطلوبة: ${Number(shortage.qty) || 1}`;
+        const productSelect = document.getElementById('shortageStockProduct');
+        productSelect.innerHTML = '<option value="">اختر الصنف</option>' + state.products
+          .slice().sort((a,b) => String(a.name).localeCompare(String(b.name), 'ar'))
+          .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.code ? ' — ' + escapeHtml(p.code) : ''}</option>`).join('');
+        productSelect.value = '';
+        document.getElementById('shortageStockVariantGroup').style.display = 'none';
+        document.getElementById('shortageStockVariant').innerHTML = '<option value="">اختر الموديل</option>';
+        document.getElementById('shortageStockQty').value = Math.max(1, Math.floor(Number(shortage.qty) || 1));
+        document.getElementById('shortageStockWholesale').value = '';
+        openModal('shortageStockModal');
+      }
+
+      function updateShortageStockProduct() {
+        const p = state.products.find(x => x.id === document.getElementById('shortageStockProduct').value);
+        const group = document.getElementById('shortageStockVariantGroup');
+        const variant = document.getElementById('shortageStockVariant');
+        if (!p) {
+          group.style.display = 'none';
+          variant.innerHTML = '<option value="">اختر الموديل</option>';
+          document.getElementById('shortageStockWholesale').value = '';
+          return;
+        }
+        document.getElementById('shortageStockWholesale').value = Number(p.wholesale) || 0;
+        group.style.display = hasV(p) ? '' : 'none';
+        variant.innerHTML = hasV(p)
+          ? '<option value="">اختر الموديل</option>' + vList(p).map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)} (المتاح: ${v.qty})</option>`).join('')
+          : '<option value="">لا توجد موديلات</option>';
+      }
+
+      function confirmShortageStock() {
+        const id = document.getElementById('shortageStockId').value;
+        const idx = (state.shortages || []).findIndex(x => x.id === id);
+        if (idx < 0) { closeModal('shortageStockModal'); return; }
+        if ((state.shortageHistory || []).some(x => x.id === id && x.stockAdded)) {
+          closeModal('shortageStockModal');
+          showToast('الحاجة دي اتضافت للمخزن بالفعل، لم يتم تكرار الإضافة.', 'error');
+          return;
+        }
+        const productId = document.getElementById('shortageStockProduct').value;
+        const p = state.products.find(x => x.id === productId);
+        const vid = document.getElementById('shortageStockVariant').value;
+        const qty = Math.floor(Number(document.getElementById('shortageStockQty').value));
+        const wholesaleRaw = document.getElementById('shortageStockWholesale').value;
+        const wholesale = wholesaleRaw === '' ? NaN : Number(wholesaleRaw);
+        if (!p) { showToast('اختار الصنف اللي هتضيف له الكمية.', 'error'); return; }
+        if (hasV(p) && !vList(p).some(v => v.id === vid)) { showToast('اختار الموديل الصحيح.', 'error'); return; }
+        if (!Number.isFinite(qty) || qty < 1) { showToast('اكتب كمية صحيحة أكبر من صفر.', 'error'); return; }
+        if (wholesaleRaw !== '' && (!Number.isFinite(wholesale) || wholesale < 0)) { showToast('راجع سعر الشراء.', 'error'); return; }
+
+        // الزيادة تتم مرة واحدة فقط، ثم ينقل الطلب للسجل مع مرجع الصنف والموديل.
+        changeStock(p, hasV(p) ? vid : '', qty);
+        if (Number.isFinite(wholesale)) p.wholesale = wholesale;
+        const item = state.shortages.splice(idx, 1)[0];
+        item.fulfilledAt = new Date().toISOString();
+        item.fulfillmentType = 'stock';
+        item.stockAdded = true;
+        item.stockAddedAt = item.fulfilledAt;
+        item.stockProductId = p.id;
+        item.stockProductName = p.name;
+        item.stockVariantId = hasV(p) ? vid : '';
+        item.stockVariantName = hasV(p) ? (vList(p).find(v => v.id === vid) || {}).name || '' : '';
+        item.stockAddedQty = qty;
+        item.stockWholesale = Number(p.wholesale) || 0;
+        state.shortageHistory = state.shortageHistory || [];
+        state.shortageHistory.unshift(item);
+        saveState();
+        closeModal('shortageStockModal');
+        renderAll();
+        showToast(`تمت إضافة ${qty} قطعة إلى مخزون ${p.name}.`, 'success');
       }
 
       function renderExpenses() {
@@ -3350,7 +3468,14 @@
       document.getElementById('btnRecordWastage').addEventListener('click', recordWastage);
       document.getElementById('btnAddShortage').addEventListener('click', addShortage);
       document.getElementById('shortageName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addShortage(); } });
-      document.getElementById('shortageActiveList').addEventListener('click', e => { const b = e.target.closest('[data-shortage-done]'); if (b) fulfillShortage(b.dataset.shortageDone); });
+      document.getElementById('shortageActiveList').addEventListener('click', e => {
+        const done = e.target.closest('[data-shortage-done]');
+        const addStock = e.target.closest('[data-shortage-stock]');
+        if (done) fulfillShortage(done.dataset.shortageDone);
+        if (addStock) requireInventoryAccess(() => openShortageStockModal(addStock.dataset.shortageStock));
+      });
+      document.getElementById('shortageStockProduct').addEventListener('change', updateShortageStockProduct);
+      document.getElementById('btnConfirmShortageStock').addEventListener('click', confirmShortageStock);
       document.getElementById('btnUnlockWastageReport').addEventListener('click', () => {
         requireInventoryAccess(() => { wasteReportUnlocked = true; renderWastage(); });
       });

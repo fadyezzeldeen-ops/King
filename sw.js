@@ -1,4 +1,4 @@
-const CACHE_NAME = 'king-of-screens-v37-clear-icon';
+const CACHE_NAME = 'king-of-screens-v38-notifications';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192-clear.png', './icon-512-clear.png', './icon-maskable.png', './logo-transparent.png', './header-logo.png',
   './fb.js', ...['app','firestore','auth'].map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}.js`)];
 
@@ -31,4 +31,32 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(event.request).then((r) => r || caches.match('./index.html')))
   );
+});
+
+
+// استقبال Push من مزود الإشعارات عند إعداد Firebase Cloud Messaging وربط مفتاح VAPID.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) {
+    data = { title: 'ملك الإسكرينات', body: event.data ? event.data.text() : 'لديك إشعار جديد' };
+  }
+  const title = data.title || (data.notification && data.notification.title) || 'ملك الإسكرينات';
+  const body = data.body || (data.notification && data.notification.body) || 'لديك تحديث جديد على السيستم';
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: './icon-192-clear.png',
+    badge: './icon-192-clear.png',
+    data: { url: data.url || './index.html' },
+    tag: data.tag || ('king-push-' + Date.now())
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './index.html';
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const client of list) {
+      if ('focus' in client) { client.navigate(target); return client.focus(); }
+    }
+    return clients.openWindow(target);
+  }));
 });

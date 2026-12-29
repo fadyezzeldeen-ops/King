@@ -954,9 +954,85 @@
     .brand-icon { width:96px!important; height:100px!important; flex-basis:96px!important; border-radius:0!important; }
     #headerShopTitle { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap!important; }
     @media (max-width:700px) { .brand { justify-content:center; } .brand-icon { width:92px!important; height:96px!important; flex-basis:92px!important; } }
+
+    /* v38: polished header + notification center + phone notification gate */
+    .topbar { padding: 11px 16px 12px; }
+    .topbar-inner { gap: 12px; }
+    .brand { flex: 0 0 auto; }
+    .brand-icon { border: 1px solid rgba(212,175,90,.55)!important; border-radius:13px; }
+    .notification-wrap { position:relative; flex:0 0 auto; margin-inline-start:auto; }
+    .notification-bell {
+      width:42px;height:42px;border-radius:12px;border:1px solid rgba(212,175,90,.5);
+      background:rgba(212,175,90,.12);color:#f5dfaa;cursor:pointer;position:relative;
+      display:inline-flex;align-items:center;justify-content:center;font-size:19px;
+      transition:background .18s ease,transform .18s ease;
+    }
+    .notification-bell:hover { background:rgba(212,175,90,.23);transform:translateY(-1px); }
+    .notification-count {
+      position:absolute;top:-6px;inset-inline-end:-6px;min-width:19px;height:19px;padding:0 5px;
+      border-radius:99px;background:#dc2626;color:white;border:2px solid #000;
+      font:800 10px/15px Tahoma,Arial,sans-serif;text-align:center;
+    }
+    .notification-panel {
+      position:absolute;top:calc(100% + 10px);inset-inline-end:0;width:min(350px,calc(100vw - 28px));
+      max-height:min(430px,70vh);overflow:hidden;background:#fff;color:#0f172a;
+      border:1px solid #e5e7eb;border-radius:15px;box-shadow:0 18px 48px rgba(0,0,0,.28);z-index:150;
+    }
+    .notification-panel[hidden] { display:none!important; }
+    .notification-panel-head { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid #e5e7eb; }
+    .notification-panel-head strong { font-size:14px; }
+    .notification-clear { border:0;background:transparent;color:#9a762d;font:700 11px inherit;cursor:pointer; }
+    .notification-list { max-height:360px;overflow:auto; }
+    .notification-item { padding:11px 14px;border-bottom:1px solid #f1f5f9;display:flex;gap:10px;align-items:flex-start; }
+    .notification-item.unread { background:#fffbeb; }
+    .notification-item-icon { width:30px;height:30px;border-radius:10px;background:#f5ecd8;display:grid;place-items:center;flex:0 0 auto; }
+    .notification-item strong { display:block;font-size:12px;margin-bottom:2px; }
+    .notification-item p { font-size:11px;color:#64748b;line-height:1.6; }
+    .notification-item time { display:block;color:#94a3b8;font-size:10px;margin-top:3px; }
+    .notification-empty { padding:24px 12px;text-align:center;color:#94a3b8;font-size:12px; }
+    .notification-gate { position:fixed;inset:0;z-index:99999;background:rgba(3,7,18,.94);display:grid;place-items:center;padding:20px; }
+    .notification-gate[hidden] { display:none!important; }
+    .notification-gate-card { width:min(440px,100%);background:#fff;border-radius:22px;padding:27px 22px;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.4); }
+    .notification-gate-icon { width:68px;height:68px;border-radius:20px;background:#fff7e6;border:1px solid #ead5a5;display:grid;place-items:center;font-size:30px;margin:0 auto 15px; }
+    .notification-gate-card h2 { color:#171717;font-size:20px;margin-bottom:9px; }
+    .notification-gate-card p { color:#64748b;font-size:13px;line-height:1.9;margin-bottom:17px; }
+    .notification-gate-card .btn { min-height:48px;background:#c9a24a;color:#171717;border:0;font-size:14px; }
+    .notification-gate-card .btn:disabled { opacity:.6; }
+    .notification-gate-note { font-size:11px!important;color:#9a762d!important;margin:13px 0 0!important; }
+    .nav-tabs { gap:7px;align-items:center; }
+    .tab-btn { min-height:39px;padding:8px 12px;border-radius:11px;white-space:nowrap;border-color:rgba(201,162,74,.38); }
+    .tab-btn.active { background:linear-gradient(135deg,#e4c477,#c9a24a)!important;color:#171717!important;border-color:#e4c477!important;box-shadow:0 3px 10px rgba(201,162,74,.2); }
+    @media (min-width:701px) {
+      .topbar-inner { flex-wrap:nowrap!important; }
+      .nav-tabs { justify-content:flex-start;flex:1 1 auto; }
+      .notification-wrap { margin-inline-start:0; }
+    }
+    @media (max-width:700px) {
+      .topbar { padding:9px 10px 10px; }
+      .topbar-inner { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px; }
+      .brand { grid-column:1;grid-row:1;width:auto;min-width:0; }
+      .brand-icon { width:43px!important;height:43px!important;flex-basis:43px!important; }
+      .brand h1 { font-size:15px!important; }
+      .brand p { font-size:10px; }
+      .notification-wrap { grid-column:2;grid-row:1;margin:0; }
+      .notification-bell { width:43px;height:43px; }
+      .nav-tabs { grid-column:1 / -1;grid-row:2;display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 1px 5px;scrollbar-width:thin;scroll-snap-type:x proximity; }
+      .tab-btn { flex:0 0 auto;scroll-snap-align:start;min-height:39px;padding:7px 11px; }
+      .notification-panel { inset-inline-end:0; }
+    }
+
 </style>
 </head>
 <body>
+  <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
+    <div class="notification-gate-card">
+      <div class="notification-gate-icon">🔔</div>
+      <h2 id="notificationGateTitle">فعّل إشعارات ملك الإسكرينات</h2>
+      <p id="notificationGateMessage">علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، لازم تفعّل الإشعارات الأول.</p>
+      <button id="enableNotificationsBtn" class="btn btn-primary btn-full" type="button">تفعيل الإشعارات والمتابعة</button>
+      <p class="notification-gate-note" id="notificationGateNote">البرنامج على الموبايل هيفضل مقفول لحد ما تسمح بالإشعارات.</p>
+    </div>
+  </section>
 
   <header class="topbar">
     <div class="topbar-inner">
@@ -969,6 +1045,15 @@
         </div>
       </div>
 
+      <div class="notification-wrap">
+        <button class="notification-bell" id="notificationBell" type="button" aria-label="الإشعارات" aria-expanded="false">
+          <span aria-hidden="true">🔔</span><span class="notification-count" id="notificationCount" hidden>0</span>
+        </button>
+        <div class="notification-panel" id="notificationPanel" hidden>
+          <div class="notification-panel-head"><strong>الإشعارات</strong><button type="button" class="notification-clear" id="notificationMarkAll">تحديد الكل كمقروء</button></div>
+          <div id="notificationList" class="notification-list"><div class="notification-empty">لا توجد إشعارات حتى الآن.</div></div>
+        </div>
+      </div>
       <nav class="nav-tabs" aria-label="التنقل الرئيسي">
         <button class="tab-btn" data-tab="dashboard">الملخص 🔒</button>
         <button class="tab-btn" data-tab="pos">بيع سريع</button>
@@ -1959,6 +2044,7 @@
       }
 
       function applyRemote() {
+        scanRemoteNotifications();
         state.products.forEach(sumV);
         base = clone(state);
         storeLocal();
@@ -2345,6 +2431,149 @@
         saveState();
         closeModal('changePinModal');
         showToast('تم تغيير باسورد المخزن بنجاح.', 'success');
+      }
+
+
+      // مركز الإشعارات: سجل محلي + إشعارات المتصفح عند السماح بها.
+      const NOTIFICATION_STORE_KEY = 'kingScreensNotificationsV1';
+      let appNotifications = [];
+      let remoteNotificationBaseline = null;
+      try { appNotifications = JSON.parse(localStorage.getItem(NOTIFICATION_STORE_KEY) || '[]'); } catch (e) { appNotifications = []; }
+      if (!Array.isArray(appNotifications)) appNotifications = [];
+
+      function saveNotifications() {
+        try { localStorage.setItem(NOTIFICATION_STORE_KEY, JSON.stringify(appNotifications.slice(0, 100))); } catch (e) {}
+        renderNotificationCenter();
+      }
+      function renderNotificationCenter() {
+        const list = document.getElementById('notificationList');
+        const count = document.getElementById('notificationCount');
+        if (!list || !count) return;
+        const unread = appNotifications.filter(n => !n.read).length;
+        count.textContent = unread > 99 ? '99+' : String(unread);
+        count.hidden = unread === 0;
+        list.innerHTML = appNotifications.length ? appNotifications.slice(0, 60).map(n => `
+          <div class="notification-item ${n.read ? '' : 'unread'}">
+            <div class="notification-item-icon">${n.icon || '🔔'}</div>
+            <div><strong>${escapeHtml(n.title || 'إشعار جديد')}</strong><p>${escapeHtml(n.body || '')}</p><time>${escapeHtml(new Date(n.date || Date.now()).toLocaleString('ar-EG'))}</time></div>
+          </div>`).join('') : '<div class="notification-empty">لا توجد إشعارات حتى الآن.</div>';
+      }
+      function pushAppNotification(type, title, body, eventId) {
+        const id = String(eventId || (type + '_' + Date.now()));
+        if (appNotifications.some(n => n.id === id)) return;
+        const icons = { sale:'🛍️', return:'↩️', expense:'💸', wastage:'📦', stock:'⚠️' };
+        const item = { id, type, title, body, icon:icons[type] || '🔔', date:new Date().toISOString(), read:false };
+        appNotifications.unshift(item);
+        appNotifications = appNotifications.slice(0, 100);
+        saveNotifications();
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            const show = () => new Notification(title, { body, icon:'icon-192-clear.png', tag:id, renotify:false });
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+              navigator.serviceWorker.getRegistration().then(reg => reg && reg.showNotification ? reg.showNotification(title,{body,icon:'icon-192-clear.png',tag:id}) : show()).catch(show);
+            } else show();
+          } catch (e) {}
+        }
+      }
+      function scanRemoteNotifications() {
+        const types = [
+          ['sales','sale','مبيعة جديدة',x => `${x.name || 'صنف'} × ${x.qty || 1} • ${fmtMoney(x.total || 0)}`],
+          ['returns','return','مرتجع جديد',x => `${x.name || 'صنف'} × ${x.qty || 1} • ${fmtMoney(x.total || 0)}`],
+          ['expenses','expense','مصروف جديد',x => `${x.title || 'مصروف'} • ${fmtMoney(x.amount || 0)}`],
+          ['wastages','wastage','هالك جديد',x => `${x.productName || x.name || 'صنف'} × ${x.qty || 1}`]
+        ];
+        if (!remoteNotificationBaseline) {
+          remoteNotificationBaseline = {};
+          types.forEach(([field]) => remoteNotificationBaseline[field] = new Set((state[field] || []).map(x => String(x.id))));
+          return;
+        }
+        types.forEach(([field,type,title,bodyFn]) => {
+          const seen = remoteNotificationBaseline[field] || new Set();
+          (state[field] || []).forEach(x => {
+            const id = String(x.id || '');
+            if (id && !seen.has(id)) pushAppNotification(type, title, bodyFn(x), 'event_' + type + '_' + id);
+          });
+          remoteNotificationBaseline[field] = new Set((state[field] || []).map(x => String(x.id)));
+        });
+      }
+      function setupNotificationCenter() {
+        renderNotificationCenter();
+        const bell = document.getElementById('notificationBell');
+        const panel = document.getElementById('notificationPanel');
+        bell.addEventListener('click', () => {
+          panel.hidden = !panel.hidden;
+          bell.setAttribute('aria-expanded', String(!panel.hidden));
+        });
+        document.getElementById('notificationMarkAll').addEventListener('click', () => {
+          appNotifications = appNotifications.map(n => ({ ...n, read:true }));
+          saveNotifications();
+        });
+        document.addEventListener('click', e => {
+          if (!e.target.closest('.notification-wrap')) {
+            panel.hidden = true;
+            bell.setAttribute('aria-expanded','false');
+          }
+        });
+      }
+      function setupPhoneNotificationGate() {
+        const gate = document.getElementById('notificationGate');
+        const button = document.getElementById('enableNotificationsBtn');
+        const message = document.getElementById('notificationGateMessage');
+        const note = document.getElementById('notificationGateNote');
+        const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+          (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+        if (!isPhone) return;
+        const supported = ('Notification' in window) && window.isSecureContext;
+        const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        function unlock() {
+          gate.hidden = true;
+          document.body.classList.remove('notification-locked');
+        }
+        function refreshGate() {
+          if (supported && Notification.permission === 'granted') { unlock(); return; }
+          gate.hidden = false;
+          document.body.classList.add('notification-locked');
+          if (!supported) {
+            message.textContent = 'علشان إشعارات الآيفون تشتغل، افتح البرنامج من الأيقونة بعد إضافته للشاشة الرئيسية، وتأكد إن الموقع فاتح بـ HTTPS. على أندرويد افتحه من متصفح حديث.';
+            note.textContent = 'على iPhone: Safari ← مشاركة ← إضافة إلى الشاشة الرئيسية، وبعدها افتح التطبيق من الأيقونة.';
+            button.textContent = 'فهمت، هفعّلها من التطبيق المثبّت';
+            button.disabled = !standalone && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+          } else if (Notification.permission === 'denied') {
+            message.textContent = 'الإشعارات مرفوضة من إعدادات المتصفح. اسمح بها من إعدادات الموقع أو إعدادات التطبيق ثم ارجع وافتح البرنامج.';
+            note.textContent = 'لو اخترت رفض قبل كده، لازم تغيّر الإذن يدويًا من إعدادات المتصفح أو الهاتف.';
+            button.textContent = 'إعادة التحقق من الإشعارات';
+            button.disabled = false;
+          } else {
+            message.textContent = 'علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، لازم تسمح بالإشعارات الأول.';
+            note.textContent = 'البرنامج على الموبايل هيفضل مقفول لحد ما تسمح بالإشعارات.';
+            button.textContent = 'تفعيل الإشعارات والمتابعة';
+            button.disabled = false;
+          }
+        }
+        button.addEventListener('click', async () => {
+          if (!supported) { refreshGate(); return; }
+          if (Notification.permission === 'granted') { unlock(); return; }
+          if (Notification.permission === 'denied') {
+            message.textContent = 'افتح إعدادات الموقع في المتصفح، وغيّر الإشعارات إلى سماح، ثم ارجع واضغط إعادة التحقق.';
+            return;
+          }
+          try {
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+              try {
+                if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
+              } catch (e) {}
+              unlock();
+              pushAppNotification('stock','الإشعارات مفعّلة','تم تفعيل إشعارات هذا الجهاز بنجاح.','notifications_enabled_' + Date.now());
+            } else refreshGate();
+          } catch (e) {
+            message.textContent = 'المتصفح لم يسمح بطلب الإشعارات. تأكد من فتح الموقع عبر HTTPS ومن إعدادات المتصفح.';
+          }
+        });
+        refreshGate();
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && Notification.permission === 'granted') unlock();
+        });
       }
 
       function switchTab(tab) {
@@ -2836,6 +3065,7 @@
           document.getElementById('wasteVariant').value = '';
           document.getElementById('wasteEmployee').value = '';
           renderAll();
+          pushAppNotification('wastage','تسجيل هالك',`${record.productName || record.name || p.name} × ${qty}`,'event_wastage_' + record.id);
           showToast('تم تسجيل الهالك وخصم الكمية من المخزون.', 'success');
         } finally {
           setTimeout(() => { wastageSubmitting = false; btn.disabled = false; }, 250);
@@ -3462,6 +3692,7 @@
 
         const t = calcBasketTotals();
         const nowIso = new Date().toISOString();
+        const createdSales = [];
 
         basket.forEach(item => {
           const p = state.products.find(x => x.id === item.id);
@@ -3470,7 +3701,7 @@
           const itemShareDiscount = t.subTotal > 0 ? (itemSub / t.subTotal) * t.discountAmt : 0;
           const itemNetTotal = Math.round((itemSub - itemShareDiscount) * 100) / 100;
           const itemProfit = Math.round((itemNetTotal - item.wholesale * item.qty) * 100) / 100;
-          state.sales.unshift({
+          const saleRecord = {
             id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
             productId: p.id, name: item.name, qty: item.qty,
             ...(item.vid ? { variantId: item.vid } : {}),
@@ -3479,13 +3710,16 @@
             discount: Math.round(itemShareDiscount * 100) / 100,
             total: itemNetTotal, profit: itemProfit,
             payment: paymentMethod, date: nowIso
-          });
+          };
+          state.sales.unshift(saleRecord);
+          createdSales.push(saleRecord);
         });
 
         basket = [];
         document.getElementById('discountValue').value = '';
         saveState();
         renderAll();
+        pushAppNotification('sale','مبيعة جديدة',`${createdSales.length} صنف • ${fmtMoney(t.netTotal)} • ${paymentMethod}`,'event_sale_' + createdSales.map(x=>x.id).join('_'));
         showToast(`تم البيع (${fmtMoney(t.netTotal)} - ${paymentMethod})`, 'success');
       }
 
@@ -3500,15 +3734,17 @@
         const salePrice = Number(p.sale) || 0;
         const wholesale = Number(p.wholesale) || 0;
         const profit = salePrice - wholesale;
-        state.sales.unshift({
+        const quickSale = {
           id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
           productId: p.id, name, qty: 1, ...(vid ? { variantId: vid } : {}),
           wholesale, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
           total: salePrice, profit, payment: 'كاش',
           date: new Date().toISOString()
-        });
+        };
+        state.sales.unshift(quickSale);
         saveState();
         renderAll();
+        pushAppNotification('sale','مبيعة جديدة',`${name} × 1 • ${fmtMoney(salePrice)}`,'event_sale_' + quickSale.id);
         showToast(`تم بيع 1 × ${name} • مكسب: ${fmtMoney(profit)}`, 'success');
       }
 
@@ -3557,9 +3793,11 @@
           const i = state.sales.findIndex(x => x.id === saleId);
           if (i === -1) return;
           state.sales.splice(i, 1);
-          (state.returns = state.returns || []).unshift({ id: 'r_' + s.id, name: s.name, qty: s.qty, total: s.total, payment: s.payment || 'كاش', saleDate: s.date, date: new Date().toISOString() });
+          const returnRecord = { id: 'r_' + s.id, name: s.name, qty: s.qty, total: s.total, payment: s.payment || 'كاش', saleDate: s.date, date: new Date().toISOString() };
+          (state.returns = state.returns || []).unshift(returnRecord);
           saveState();
           renderAll();
+          pushAppNotification('return','مرتجع جديد',`${s.name} × ${s.qty} • ${fmtMoney(s.total)}`,'event_return_' + returnRecord.id);
           showToast('تم المرتجع وإرجاع الكمية للمخزن.', 'success');
         });
       }
@@ -3572,14 +3810,16 @@
           showToast('اكتب بيان المصروف ومبلغ صحيح.', 'error');
           return;
         }
-        state.expenses.unshift({
+        const expenseRecord = {
           id: 'e_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
           title, category, amount, date: new Date().toISOString()
-        });
+        };
+        state.expenses.unshift(expenseRecord);
         document.getElementById('expTitle').value = '';
         document.getElementById('expAmount').value = '';
         saveState();
         renderAll();
+        pushAppNotification('expense','مصروف جديد',`${title} • ${fmtMoney(amount)}`,'event_expense_' + expenseRecord.id);
         showToast('تم تسجيل المصروف.', 'success');
       }
 
@@ -3882,6 +4122,8 @@
         bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.remove('open'); });
       });
 
+      setupNotificationCenter();
+      setupPhoneNotificationGate();
       loadState();
       try { base = JSON.parse(localStorage.getItem(BASE_KEY)); } catch (e) {}
       if (!base) base = clone(state);

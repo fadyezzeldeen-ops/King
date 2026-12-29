@@ -1342,6 +1342,139 @@ hr,.divider{border-color:#38352e!important}
  .notification-panel{width:min(340px,calc(100vw - 20px))!important}
 }
 
+
+
+/* v42 — refined, eye-comfort dark theme */
+:root{
+  --bg:#181a1e;
+  --surface:#22252a;
+  --surface-2:#292d33;
+  --text:#e8e5de;
+  --muted:#aaa69d;
+  --border:#393b3e;
+  --primary:#c5a45b;
+  --accent:#c5a45b;
+  --accent-soft:rgba(197,164,91,.10);
+  --accent-dark:#9d8044;
+  --shadow:0 8px 24px rgba(0,0,0,.20);
+}
+html,body{
+  background:#181a1e!important;
+  color:#e8e5de!important;
+}
+body{
+  background:linear-gradient(145deg,#1b1d21 0%,#17191d 55%,#1a1c20 100%)!important;
+}
+.topbar{
+  background:#191b1f!important;
+  border-bottom:1px solid rgba(197,164,91,.20)!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.22)!important;
+}
+.brand h1{color:#d8bd7c!important}
+.brand h1 span{color:#eeeae1!important}
+.brand p{color:#aaa69d!important}
+.tab-btn{
+  background:#25282d!important;
+  color:#d8d5ce!important;
+  border:1px solid #3a3b3d!important;
+  box-shadow:none!important;
+}
+.tab-btn:hover{
+  background:#2c3035!important;
+  border-color:#8c7546!important;
+}
+.tab-btn.active{
+  background:#c5a45b!important;
+  color:#211c12!important;
+  border-color:#c5a45b!important;
+  box-shadow:0 2px 8px rgba(197,164,91,.14)!important;
+}
+.notification-bell{
+  color:#d8bd7c!important;
+  background:#25282d!important;
+  border:1px solid #625338!important;
+}
+.notification-bell:hover{background:#303036!important}
+.notification-panel{
+  background:#24272c!important;
+  color:#e8e5de!important;
+  border:1px solid #49443a!important;
+}
+.notification-item.unread{background:rgba(197,164,91,.09)!important}
+.notification-item-icon{background:rgba(197,164,91,.12)!important}
+.notification-clear{color:#d8bd7c!important}
+
+/* Neutral, readable surfaces — avoid gold borders everywhere */
+.card,.stat-card,.kpi-card,.table-wrap,.table-container,
+.panel,.modal,.modal-content{
+  background:#22252a!important;
+  color:#e8e5de!important;
+  border:1px solid #393b3e!important;
+  box-shadow:0 5px 16px rgba(0,0,0,.16)!important;
+}
+.card-header{border-color:#393b3e!important}
+.card-title,h1,h2,h3,h4{color:#e8e5de!important}
+.card-title{border-inline-start-color:#c5a45b!important}
+label{color:#c8c4bb!important}
+input,select,textarea{
+  background:#191c20!important;
+  color:#eeeae1!important;
+  border:1px solid #414348!important;
+}
+input::placeholder,textarea::placeholder{color:#929087!important}
+input:focus,select:focus,textarea:focus{
+  border-color:#b99a55!important;
+  box-shadow:0 0 0 2px rgba(197,164,91,.10)!important;
+}
+table{color:#e8e5de!important}
+th{
+  background:#2b2e33!important;
+  color:#d8bd7c!important;
+  border-color:#414348!important;
+}
+td{
+  background:transparent!important;
+  color:#e2dfd8!important;
+  border-color:#36393d!important;
+}
+tr:hover td{background:rgba(197,164,91,.045)!important}
+.muted,.text-muted,.hint,.help-text{color:#aaa69d!important}
+.btn-outline{
+  color:#d8bd7c!important;
+  border-color:#77633c!important;
+  background:transparent!important;
+}
+.btn-dark{
+  background:#303238!important;
+  color:#e8e5de!important;
+  border:1px solid #45474b!important;
+}
+.btn-primary,.btn-amber{
+  background:#c5a45b!important;
+  color:#211c12!important;
+  border:1px solid #c5a45b!important;
+  font-weight:750!important;
+}
+.notice{
+  background:#302b20!important;
+  color:#e6d6ad!important;
+  border:1px solid #665638!important;
+}
+.modal-backdrop{background:rgba(0,0,0,.68)!important}
+::-webkit-scrollbar-track{background:#1b1d21}
+::-webkit-scrollbar-thumb{background:#484a4c;border:2px solid #1b1d21}
+::-webkit-scrollbar-thumb:hover{background:#77736a}
+
+/* Comfortable typography and spacing */
+body{line-height:1.5}
+button,input,select,textarea{font-family:inherit}
+@media (min-width:701px){
+  .topbar{padding-top:8px!important;padding-bottom:8px!important}
+  .topbar-inner{gap:12px!important}
+  .nav-tabs{gap:6px!important}
+  .tab-btn{min-height:38px!important;padding:8px 10px!important;font-size:12.5px!important}
+}
+
 </style>
 </head>
 <body>

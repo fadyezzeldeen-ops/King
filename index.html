@@ -1660,6 +1660,8 @@ hr,.divider{border-color:#3b3e43!important}
 .notification-clear{color:#d8bd7c!important}
 
 
+body.no-bell .notification-wrap{display:none!important}
+
 /* بحث الموديلات */
 .ms-open{margin-bottom:9px;justify-content:center;min-height:44px}
 .ms-head{padding:10px 16px 0}
@@ -1703,6 +1705,7 @@ hr,.divider{border-color:#3b3e43!important}
         </button>
         <div class="notification-panel" id="notificationPanel" hidden>
           <div class="notification-panel-head"><strong>الإشعارات</strong><button type="button" class="notification-clear" id="notificationMarkAll">تحديد الكل كمقروء</button></div>
+          <button type="button" class="btn btn-outline btn-full" id="btnLinkPush" hidden>📲 ربط إشعارات الموبايل</button>
           <div id="notificationList" class="notification-list"><div class="notification-empty">لا توجد إشعارات حتى الآن.</div></div>
         </div>
       </div>
@@ -3130,7 +3133,90 @@ hr,.divider{border-color:#3b3e43!important}
             <div><strong>${escapeHtml(n.title || 'إشعار جديد')}</strong><p>${escapeHtml(n.body || '')}</p><time>${escapeHtml(new Date(n.date || Date.now()).toLocaleString('ar-EG'))}</time></div>
           </div>`).join('') : '<div class="notification-empty">لا توجد إشعارات حتى الآن.</div>';
       }
-      function pushAppNotification(type, title, body, eventId) {
+      // الجرس والإشعارات للموبايل بس؛ الكمبيوتر (جهاز البائع) بيبعت لتليجرام من غير ما يعرض حاجة
+      const IS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+      const PUSH_CFG = 'kos_push_cfg', PUSH_QUEUE = 'kos_push_queue';
+      let pushBusy = false;
+      const lsRead = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+      const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+      const pushCall = (cfg, path, data) => fetch(cfg.url + path, {
+        method: 'POST', headers: { Authorization: 'Bearer ' + encodeURIComponent(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+      });
+      // لاب البيع: كل حركة بتتحط في طابور، ولو النت فاصل بتتبعت لما يرجع
+      function pushQueue(title, body, tag) {
+        const cfg = lsRead(PUSH_CFG, null);
+        if (!cfg || IS_PHONE) return;
+        lsWrite(PUSH_QUEUE, lsRead(PUSH_QUEUE, []).concat({ title, body, tag }).slice(-200));
+        pushFlush();
+      }
+      async function pushFlush() {
+        const cfg = lsRead(PUSH_CFG, null);
+        if (!cfg || IS_PHONE || pushBusy) return;
+        pushBusy = true;
+        try {
+          let q;
+          while ((q = lsRead(PUSH_QUEUE, [])).length) {
+            if (!(await pushCall(cfg, '/send', q[0])).ok) break;
+            lsWrite(PUSH_QUEUE, lsRead(PUSH_QUEUE, []).slice(1));
+          }
+        } catch (e) {}
+        pushBusy = false;
+      }
+      function askPushCfg(label) {
+        const url = (prompt('الصق رابط سيرفر الإشعارات (أو اكتب off للإلغاء):', (lsRead(PUSH_CFG, {}) || {}).url || '') || '').trim().replace(/\/+$/, '');
+        if (!url) return null;
+        if (url === 'off') { localStorage.removeItem(PUSH_CFG); localStorage.removeItem(PUSH_QUEUE); alert('تم الإلغاء من الجهاز ده.'); return null; }
+        if (!url.startsWith('https://')) { alert('الرابط لازم يبدأ بـ https://'); return null; }
+        const key = (prompt(label) || '').trim();
+        return key ? { url, key } : null;
+      }
+      async function subscribePhone(cfg, test) {
+        const reg = await navigator.serviceWorker.ready;
+        const { key } = await (await fetch(cfg.url + '/key')).json();
+        const bytes = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        let sub = await reg.pushManager.getSubscription();
+        if (sub && sub.options.applicationServerKey && String(new Uint8Array(sub.options.applicationServerKey)) !== String(bytes)) { await sub.unsubscribe(); sub = null; }
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+        return (await pushCall(cfg, '/subscribe', { subscription: sub.toJSON(), test })).json();
+      }
+      // اللاب: افتح البرنامج وفي آخر العنوان #push
+      function laptopPushSetup() {
+        if (location.hash !== '#push') return;
+        history.replaceState(null, '', location.pathname + location.search);
+        const cfg = askPushCfg('كلمة سر الإرسال (SEND_KEY):');
+        if (!cfg) return;
+        lsWrite(PUSH_CFG, cfg);
+        pushQueue('ملك الاسكرينات', 'تم ربط لاب البيع ✅', 'link_' + Date.now());
+        alert('تم الحفظ. لو الموبايل مربوط هيوصله إشعار دلوقتي.');
+      }
+      function setupPush() {
+        if (IS_PHONE) {
+          const btn = document.getElementById('btnLinkPush');
+          btn.hidden = false;
+          btn.addEventListener('click', async () => {
+            const cfg = askPushCfg('كلمة سر صاحب المحل (OWNER_KEY):');
+            if (!cfg) return;
+            try {
+              const res = await subscribePhone(cfg, true);
+              if (!res.ok) { alert(res.error || 'السيرفر مقدرش يبعت الإشعار (' + res.status + ').'); return; }
+              lsWrite(PUSH_CFG, cfg);
+              alert('تم الربط. هيوصلك إشعار تجربة دلوقتي.');
+            } catch (e) { alert('الربط فشل: ' + e.message); }
+          });
+          const saved = lsRead(PUSH_CFG, null);
+          if (saved && 'serviceWorker' in navigator) subscribePhone(saved, false).catch(() => {});
+          return;
+        }
+        window.addEventListener('online', pushFlush);
+        window.addEventListener('hashchange', laptopPushSetup);
+        setInterval(pushFlush, 60000);
+        laptopPushSetup();
+        pushFlush();
+      }
+      function pushAppNotification(type, title, body, eventId, fromSync) {
+        if (!fromSync) pushQueue(title, body, String(eventId || Date.now()));
+        if (!IS_PHONE) return;
         const id = String(eventId || (type + '_' + Date.now()));
         if (appNotifications.some(n => n.id === id)) return;
         const icons = { sale:'🛍️', return:'↩️', expense:'💸', wastage:'📦', stock:'⚠️' };
@@ -3138,7 +3224,7 @@ hr,.divider{border-color:#3b3e43!important}
         appNotifications.unshift(item);
         appNotifications = appNotifications.slice(0, 100);
         saveNotifications();
-        if ('Notification' in window && Notification.permission === 'granted') {
+        if ('Notification' in window && Notification.permission === 'granted' && !(fromSync && lsRead(PUSH_CFG, null))) {
           try {
             const show = () => new Notification(title, { body, icon:'icon-192-clear.png', tag:id, renotify:false });
             if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
@@ -3163,7 +3249,7 @@ hr,.divider{border-color:#3b3e43!important}
           const seen = remoteNotificationBaseline[field] || new Set();
           (state[field] || []).forEach(x => {
             const id = String(x.id || '');
-            if (id && !seen.has(id)) pushAppNotification(type, title, bodyFn(x), 'event_' + type + '_' + id);
+            if (id && !seen.has(id)) pushAppNotification(type, title, bodyFn(x), 'event_' + type + '_' + id, true);
           });
           remoteNotificationBaseline[field] = new Set((state[field] || []).map(x => String(x.id)));
         });
@@ -3236,7 +3322,7 @@ hr,.divider{border-color:#3b3e43!important}
                 if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
               } catch (e) {}
               unlock();
-              pushAppNotification('stock','الإشعارات مفعّلة','تم تفعيل إشعارات هذا الجهاز بنجاح.','notifications_enabled_' + Date.now());
+              pushAppNotification('stock','الإشعارات مفعّلة','تم تفعيل إشعارات هذا الجهاز بنجاح.','notifications_enabled_' + Date.now(), true);
             } else refreshGate();
           } catch (e) {
             message.textContent = 'المتصفح لم يسمح بطلب الإشعارات. تأكد من فتح الموقع عبر HTTPS ومن إعدادات المتصفح.';
@@ -4901,6 +4987,8 @@ hr,.divider{border-color:#3b3e43!important}
 
       setupNotificationCenter();
       setupPhoneNotificationGate();
+      if (!IS_PHONE) document.body.classList.add('no-bell');
+      setupPush();
       loadState();
       try { base = JSON.parse(localStorage.getItem(BASE_KEY)); } catch (e) {}
       if (!base) base = clone(state);

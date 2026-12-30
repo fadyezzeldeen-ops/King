@@ -1676,6 +1676,16 @@ body.no-bell .notification-wrap{display:none!important}
 .ms-item small{font-size:11px;color:var(--muted);font-weight:600}
 @media (max-width:700px){#modelSearchModal{align-items:flex-start}.ms-modal{height:70vh;height:70dvh}}
 </style>
+<style>
+/* تظبيط الواجهة */
+.qty-box{background:#15171b!important;border-color:#8a6c35!important}
+.qty-box button{color:#e2c477!important;font-size:17px;width:32px;height:32px}
+.qty-box span{color:#fff!important;font-size:14px}
+.pay-btn:not(.active){background:transparent!important;color:#eee8da!important;border-color:#8a6c35!important}
+.help-list,.help-list li,.help-list strong{color:#d8d4cc!important}
+.brand-name{color:#e2c477;font-size:16px;white-space:nowrap}
+.container>.panel{border:0!important;background:transparent!important;box-shadow:none!important}
+</style>
 </head>
 <body>
   <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
@@ -1691,7 +1701,7 @@ body.no-bell .notification-wrap{display:none!important}
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true"><img src="header-logo.png" alt="" style="width:100%;height:100%;object-fit:contain;">
+        <strong class="brand-name">ملك الاسكرينات</strong><div class="brand-icon" aria-hidden="true"><img src="header-logo.png" alt="" style="width:100%;height:100%;object-fit:contain;">
         </div>
         <div>
           <h1 id="headerShopTitle">ملك <span>الاسكرينات</span></h1>
@@ -1771,7 +1781,7 @@ body.no-bell .notification-wrap{display:none!important}
           <button type="button" class="btn btn-outline btn-full ms-open" id="btnModelSearch">🔍 اختار الموديل — ابحث بالاسم أو الكود</button>
 
           <div class="scanner-bar">
-            <input type="text" id="posBarcodeInput" placeholder="اكتب كود الصنف أو اضرب بالباركود سكانر + Enter..." autocomplete="off" />
+            <input type="text" id="posBarcodeInput" placeholder="الكود أو الباركود + Enter" autocomplete="off" />
             <button class="btn btn-sm btn-dark" id="btnScanAdd">إضافة بالكود</button>
           </div>
 
@@ -2121,30 +2131,17 @@ body.no-bell .notification-wrap{display:none!important}
         <div class="guide-grid">
           <div class="guide-box">
             <h4>إزاي تحفظه وتستخدمه على اللابتوب؟</h4>
-            <ol>
-              <li>احفظ ملف <strong>index.html</strong> على سطح المكتب (Desktop).</li>
-              <li>افتحه بـ Chrome أو Edge (هيشتغل من غير نت نهائياً).</li>
-              <li>اضغط من المتصفح: <strong>إشارة النجمة / تثبيت كتطبيق (Create Shortcut)</strong> عشان تفتحه كبرنامج مستقل.</li>
-              <li>لما توصّل طابعة <strong>Xprinter (XP)</strong> أو مسدس الباركود USB، هيشتغلوا معاه مباشرة.</li>
-            </ol>
+            <ol class="help-list"><li>افتح رابط السيستم على Chrome أو Edge.</li><li>من المتصفح اختار «تثبيت التطبيق» عشان يفتح كبرنامج.</li><li>وصّل طابعة الباركود أو السكانر بالـ USB.</li></ol>
           </div>
 
           <div class="guide-box">
             <h4>إزاي تستخدمه على الموبايل؟</h4>
-            <ol>
-              <li>ابعت لنفسك نفس ملف <strong>index.html</strong> على واتساب أو تليجرام واحفظه في الملفات (Files / Downloads).</li>
-              <li>افتحه بمتصفح <strong>Chrome</strong> على أندرويد (أو Safari على آيفون).</li>
-              <li>اعمل <strong>إضافة للشاشة الرئيسية (Add to Home Screen)</strong> عشان يبقى زي التطبيق قدامك.</li>
-            </ol>
+            <ol class="help-list"><li>افتح نفس الرابط على الموبايل.</li><li>اختار «إضافة للشاشة الرئيسية».</li><li>سجّل دخول بنفس إيميل المزامنة.</li></ol>
           </div>
 
           <div class="guide-box">
             <h4>المزامنة بين اللابتوب والموبايل (بصراحة ووضوح)</h4>
-            <ul>
-              <li>لأن السيستم <strong>أوفلاين 100% بدون سيرفر</strong>، كل جهاز بيحفظ بياناته جواه محلياً.</li>
-              <li>آخر اليوم على اللابتوب اضغط <strong>«تحميل ملف النسخة»</strong> أو <strong>«نسخ الكود»</strong> وابعته لنفسك في شات <strong>واتساب (مع نفسك)</strong>، وعلى الموبايل اضغط <strong>«استرجاع من ملف»</strong> أو <strong>«لصق»</strong> في 5 ثواني.</li>
-              <li>لو بعدين حبيت مزامنة لحظية أوتوماتيك في نفس الثانية من غير نقل ملف، ده بيحتاج ربط أونلاين بـ Google Sheets أو Firebase مجاناً.</li>
-            </ul>
+            <ul class="help-list"><li>المزامنة أوتوماتيك لما يكون فيه نت وانت مسجل دخول.</li><li>من غير نت البيانات بتتحفظ على الجهاز وتتبعت لما النت يرجع.</li><li>برضو حمّل ملف نسخة احتياطية كل أسبوع.</li></ul>
           </div>
         </div>
       </div>
@@ -2953,7 +2950,9 @@ body.no-bell .notification-wrap{display:none!important}
       function beep(ok) {
         if (!document.getElementById('chkBeep').checked) return;
         try {
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          // مشغل صوت واحد بيتعاد استخدامه بدل واحد جديد مع كل بيعة (كان بيتقل البرنامج)
+          const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+          if (ctx.state === 'suspended') ctx.resume();
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'square';
@@ -3507,7 +3506,17 @@ body.no-bell .notification-wrap{display:none!important}
 
       function renderBasket() {
         const list = document.getElementById('basketList');
-        if (!basket.length) {
+        // لو المستخدم بيكتب في خانة السعر، منعيدش رسم الفاتورة عشان المؤشر ميطلعش من الخانة
+        const typing = document.activeElement;
+        const rowInputs = [...list.querySelectorAll('[data-basket-price]')];
+        const keepInput = rowInputs.includes(typing) && rowInputs.length === basket.length
+          && basket.every((item, i) => rowInputs[i].dataset.basketPrice === String(item.key));
+        if (keepInput) {
+          list.querySelectorAll('.basket-row').forEach((row, i) => {
+            row.querySelector('.basket-controls + div strong').textContent = fmtMoney(basket[i].salePrice * basket[i].qty);
+            if (rowInputs[i] !== typing) rowInputs[i].value = basket[i].salePrice;
+          });
+        } else if (!basket.length) {
           list.innerHTML = '<div class="empty-state" style="padding:18px 8px;">اكتب الكود فوق أو اضغط على أي صنف لإضافته للفاتورة.</div>';
         } else {
           list.innerHTML = basket.map(item => `
@@ -4525,7 +4534,7 @@ body.no-bell .notification-wrap{display:none!important}
         renderBasket();
       }
 
-      function confirmSale() {
+      function confirmSale(approved) {
         if (!basket.length) { showToast('اختار صنف واحد على الأقل الأول.', 'error'); return; }
         for (const item of basket) {
           const p = state.products.find(x => x.id === item.id);
@@ -4533,6 +4542,13 @@ body.no-bell .notification-wrap{display:none!important}
             showToast(`الكمية المتبقية من "${item.name}" غير كافية.`, 'error');
             return;
           }
+        }
+
+        // تنبيه لو صنف سعره أقل من الجملة (غلطة كتابة غالبًا)
+        const low = basket.filter(i => i.salePrice < i.wholesale);
+        if (low.length && approved !== true) {
+          askConfirm('السعر أقل من الجملة', low.map(i => `"${i.name}" بسعر ${fmtMoney(i.salePrice)}`).join('، ') + '. تأكد البيع بالسعر ده؟', () => confirmSale(true));
+          return;
         }
 
         const t = calcBasketTotals();
@@ -4792,6 +4808,16 @@ body.no-bell .notification-wrap{display:none!important}
             saveState(); renderAll(); showToast('تم حذف الصنف.', 'success');
           });
         }
+      });
+
+      // عجلة الماوس أو التاتش باد متغيرش الأرقام بالغلط
+      document.addEventListener('wheel', () => {
+        const el = document.activeElement;
+        if (el && el.type === 'number') el.blur();
+      }, { passive: true });
+
+      document.getElementById('basketList').addEventListener('focusin', (e) => {
+        if (e.target.dataset.basketPrice) e.target.select();
       });
 
       document.getElementById('basketList').addEventListener('input', (e) => {

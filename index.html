@@ -1707,9 +1707,10 @@ body.no-bell .notification-wrap{display:none!important}
     <div class="notification-gate-card">
       <div class="notification-gate-icon">🔔</div>
       <h2 id="notificationGateTitle">فعّل إشعارات ملك الإسكرينات</h2>
-      <p id="notificationGateMessage">علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، لازم تفعّل الإشعارات الأول.</p>
+      <p id="notificationGateMessage">علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، فعّل الإشعارات.</p>
       <button id="enableNotificationsBtn" class="btn btn-primary btn-full" type="button">تفعيل الإشعارات والمتابعة</button>
-      <p class="notification-gate-note" id="notificationGateNote">البرنامج على الموبايل هيفضل مقفول لحد ما تسمح بالإشعارات.</p>
+      <button id="skipNotificationsBtn" class="btn btn-outline btn-full" type="button" style="margin-top:8px;background:#fff;border:1px solid #367ae2;color:#0b4fc8">متابعة من غير إشعارات</button>
+      <p class="notification-gate-note" id="notificationGateNote">تقدر تكمل من غير إشعارات، وتفعّلها بعدين من إعدادات المتصفح.</p>
     </div>
   </section>
 
@@ -3295,6 +3296,14 @@ body.no-bell .notification-wrap{display:none!important}
         const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
           (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
         if (!isPhone) return;
+        let skipped = false;
+        try { skipped = localStorage.getItem('kos-skip-notifications') === '1'; } catch (e) {}
+        document.getElementById('skipNotificationsBtn').addEventListener('click', () => {
+          skipped = true;
+          try { localStorage.setItem('kos-skip-notifications', '1'); } catch (e) {}
+          gate.hidden = true;
+          document.body.classList.remove('notification-locked');
+        });
         const supported = ('Notification' in window) && window.isSecureContext;
         const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
         function unlock() {
@@ -3302,7 +3311,7 @@ body.no-bell .notification-wrap{display:none!important}
           document.body.classList.remove('notification-locked');
         }
         function refreshGate() {
-          if (supported && Notification.permission === 'granted') { unlock(); return; }
+          if (skipped || (supported && Notification.permission === 'granted')) { unlock(); return; }
           gate.hidden = false;
           document.body.classList.add('notification-locked');
           if (!supported) {
@@ -3316,8 +3325,8 @@ body.no-bell .notification-wrap{display:none!important}
             button.textContent = 'إعادة التحقق من الإشعارات';
             button.disabled = false;
           } else {
-            message.textContent = 'علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، لازم تسمح بالإشعارات الأول.';
-            note.textContent = 'البرنامج على الموبايل هيفضل مقفول لحد ما تسمح بالإشعارات.';
+            message.textContent = 'علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، اسمح بالإشعارات.';
+            note.textContent = 'تقدر تكمل من غير إشعارات، وتفعّلها بعدين من إعدادات المتصفح.';
             button.textContent = 'تفعيل الإشعارات والمتابعة';
             button.disabled = false;
           }

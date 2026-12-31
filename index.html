@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ملك الاسكرينات" />
@@ -1708,6 +1708,78 @@ html body .btn:not(.btn-primary):not(.btn-green):not(.btn-success):not(.btn-ambe
 html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!important;color:#8f1717!important}
 [id*="rror"],.error,.form-error{color:#b91c1c!important}
 </style>
+
+<style id="king-v50-mobile-navigation-fix">
+/* v50: Keep mobile navigation in the header instead of pinning it to the screen bottom. */
+@media (max-width: 700px) {
+  html, body {
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+  body {
+    padding-bottom: max(18px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 200 !important;
+    padding-top: max(8px, env(safe-area-inset-top, 0px)) !important;
+  }
+  .topbar-inner {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas: "brand bell" "nav nav" !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .brand, .notification-wrap { min-width: 0 !important; }
+  .nav-tabs {
+    position: relative !important;
+    inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    z-index: 1 !important;
+    grid-area: nav !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scrollbar-width: none;
+    padding: 4px 2px 7px !important;
+    margin: 0 !important;
+    border-top: 0 !important;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none !important; }
+  .tab-btn {
+    position: relative !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    min-height: 42px !important;
+    touch-action: manipulation;
+  }
+  #goBill.show {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #toast {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body:has(#goBill.show) {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+</style>
+
 </head>
 <body>
   <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
@@ -2864,16 +2936,18 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 
       function generateCode128BSvg(rawText, barHeight) {
         const clean = String(rawText || '1').replace(/[^\x20-\x7E]/g, '') || '1';
-        const codes = [104]; // Start Code B
-        let checksum = 104;
-        for (let i = 0; i < clean.length; i++) {
-          const val = clean.charCodeAt(i) - 32;
-          codes.push(val);
-          checksum += val * (i + 1);
+        // الأرقام بتتكتب بـ Code C (رقمين في الرمز) عشان الخطوط تبقى أعرض والسكانر يقراها
+        const digits = /^\d{4,}$/.test(clean);
+        const codes = [digits ? 105 : 104];
+        if (digits) {
+          let i = 0;
+          for (; i + 1 < clean.length; i += 2) codes.push(Number(clean.slice(i, i + 2)));
+          if (i < clean.length) codes.push(100, clean.charCodeAt(i) - 32);
+        } else {
+          for (let i = 0; i < clean.length; i++) codes.push(clean.charCodeAt(i) - 32);
         }
-        codes.push(checksum % 103);
-        codes.push(106); // Stop
-
+        const checksum = codes.reduce((sum, v, i) => sum + v * (i || 1), 0);
+        codes.push(checksum % 103, 106); // Checksum + Stop
         const quiet = 8;
         let x = quiet;
         let rects = '';

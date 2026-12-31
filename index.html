@@ -766,6 +766,7 @@
       body > *:not(#printArea) { display: none !important; }
       body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
       #printArea { display: block !important; margin: 0; padding: 0; }
+      .print-sticker, .print-sticker * { color: #000 !important; }
       .print-sticker {
         page-break-after: always;
         break-after: page;
@@ -2948,7 +2949,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         }
         const checksum = codes.reduce((sum, v, i) => sum + v * (i || 1), 0);
         codes.push(checksum % 103, 106); // Checksum + Stop
-        const quiet = 8;
+        const quiet = 10;
         let x = quiet;
         let rects = '';
         for (const c of codes) {
@@ -4184,6 +4185,17 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         openModal('barcodeModal');
       }
 
+      // لوجو أبيض وأسود للطباعة الحرارية
+      const STICKER_LOGO = 'data:image/png;base64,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';
+
+      // عرض كل خط = عدد صحيح من نقط الطابعة (203dpi) عشان الخطوط تطلع متساوية وحادة
+      function sizedBarcode(svg, wMm, hMm, forPrint) {
+        const total = Number(svg.match(/viewBox="0 0 (\d+)/)[1]);
+        const mod = [0.375, 0.25].find(m => total * m <= wMm - 2) || 0.125;
+        const u = v => forPrint ? `${v}mm` : `${v * 5.2}px`;
+        return svg.replace('<svg ', `<svg preserveAspectRatio="none" style="width:${u(total * mod)};height:${u(hMm <= 25 ? 8 : 11)};max-width:100%;display:block;flex:0 0 auto;margin:${u(0.5)} auto;" `);
+      }
+
       function buildStickerHtml(p, size, showShop, showName, showPrice, forPrint) {
         const [wMm, hMm] = size.split('x').map(Number);
         const barH = hMm <= 25 ? 30 : 38;
@@ -4192,12 +4204,11 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           ? `width:${wMm}mm;height:${hMm}mm;`
           : `width:${wMm * 4.5}px;height:${hMm * 4.5}px;`;
         const productName = String(p.name || p.productName || p.title || '').trim();
-        const barcodeMaxHeight = hMm <= 25 ? '35%' : '40%';
         return `
           <div class="${forPrint ? 'print-sticker' : ''}" style="${style}${forPrint ? '' : 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;'}">
-            ${showShop ? `<div style="flex:0 0 auto;font-size:${forPrint ? '6.5pt' : '10px'};font-weight:800;line-height:1.1;">ملك الاسكرينات</div>` : ''}
+            ${showShop ? `<img src="${STICKER_LOGO}" alt="ملك الاسكرينات" style="flex:0 0 auto;display:block;height:${forPrint ? (hMm <= 25 ? '5mm' : '6.5mm') : (hMm <= 25 ? '26px' : '34px')};max-width:96%;object-fit:contain;">` : ''}
             ${showName ? `<div style="flex:0 0 auto;display:block;font-size:${forPrint ? '7pt' : '11px'};font-weight:700;line-height:1.15;min-height:1.15em;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${escapeHtml(productName)}</div>` : ''}
-            <div style="flex:0 1 ${barcodeMaxHeight};width:94%;max-height:${barcodeMaxHeight};min-height:0;margin:1px 0;display:flex;align-items:center;justify-content:center;overflow:hidden;">${svg.replace('<svg ', '<svg style="width:100%;height:auto;max-height:100%;display:block;" ')}</div>
+            ${sizedBarcode(svg, wMm, hMm, forPrint)}
             <div style="flex:0 0 auto;display:flex;justify-content:space-between;width:92%;font-size:${forPrint ? '7.5pt' : '11px'};font-weight:800;direction:ltr;line-height:1.1;">
               <span style="font-family:monospace;">${escapeHtml(p.code)}</span>
               ${showPrice ? `<span>${Number(p.sale)} EGP</span>` : ''}
@@ -4259,7 +4270,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
             ${opts.topTitle ? `<div style="flex:0 0 auto;font-size:${forPrint ? '6.5pt' : '10px'};font-weight:800;line-height:1.1;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${escapeHtml(opts.topTitle)}</div>` : ''}
             ${opts.mainLine ? `<div style="flex:0 0 auto;font-size:${forPrint ? (hasBarcode ? '7pt' : '9pt') : (hasBarcode ? '11.5px' : '14px')};font-weight:800;line-height:1.2;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:${hasBarcode ? 'nowrap' : 'normal'};word-break:break-word;">${escapeHtml(opts.mainLine)}</div>` : ''}
             ${opts.subLine ? `<div style="flex:0 0 auto;font-size:${forPrint ? '6.5pt' : '10px'};font-weight:700;line-height:1.15;max-width:96%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:auto;">${escapeHtml(opts.subLine)}</div>` : ''}
-            ${hasBarcode ? `<div style="flex:0 1 ${maxBarH};width:94%;max-height:${maxBarH};min-height:0;margin:1px 0;display:flex;align-items:center;justify-content:center;overflow:hidden;">${svg.replace('<svg ', '<svg style="width:100%;height:auto;max-height:100%;display:block;" ')}</div>` : ''}
+            ${hasBarcode ? sizedBarcode(svg, wMm, hMm, forPrint) : ''}
             ${hasBottom ? `<div style="flex:0 0 auto;display:flex;justify-content:${opts.code && opts.price ? 'space-between' : 'center'};width:92%;font-size:${forPrint ? '7.5pt' : '11.5px'};font-weight:800;line-height:1.1;">
               ${opts.code ? `<span style="font-family:monospace;direction:ltr;">${escapeHtml(opts.code)}</span>` : ''}
               ${opts.price ? `<span>${escapeHtml(opts.price)}</span>` : ''}

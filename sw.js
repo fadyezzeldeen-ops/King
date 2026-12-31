@@ -1,4 +1,4 @@
-const CACHE_NAME = 'king-of-screens-v45-notif';
+const CACHE_NAME = 'king-of-screens-v46-states';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192-clear.png', './icon-512-clear.png', './icon-maskable.png', './logo-transparent.png', './header-logo.png',
   './fb.js', ...['app','firestore','auth'].map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}.js`)];
 

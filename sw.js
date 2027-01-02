@@ -1,7 +1,7 @@
 // Service Worker — ملك الاسكرينات
 // v77: صور الفاتورة كاملة في الكاش (الخلفية + اللوجو + التذييل) + الخط، عشان
 // الفاتورة تشتغل أوفلاين بعد أول تحميل.
-const CACHE_VERSION = 'v77-invoice-offline';
+const CACHE_VERSION = 'v77.1-invoice-offline';
 const CACHE_NAME = `king-of-screens-${CACHE_VERSION}`;
 
 // ملفات الفاتورة — أي ملف جديد في الفاتورة لازم يتضاف هنا.

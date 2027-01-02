@@ -157,13 +157,23 @@
     const subtotal = items.reduce((a, it) => a + (Number(it.salePrice) || 0) * (Number(it.qty) || 0), 0);
     const discount = items.reduce((a, it) => a + (Number(it.discount) || 0), 0);
     const total = items.reduce((a, it) => a + (Number(it.total) || 0), 0);
-    rounded(c, 42, totalsY, 940, 142, 24, 'rgba(240,246,255,.97)', '#b5cdf2', 3);
-    c.fillStyle = 'rgba(207,224,250,.65)'; c.beginPath(); c.roundRect(46, totalsY + 4, 390, 134, 20); c.fill();
-    txt(c, 'الإجمالي قبل الخصم', 948, totalsY + 43, 29, NAVY, 'right');
-    txt(c, money(subtotal), 240, totalsY + 43, 31, INK);
-    txt(c, 'الخصم', 948, totalsY + 105, 29, NAVY, 'right');
-    txt(c, money(discount), 240, totalsY + 105, 31, INK);
-    plaque(c, 42, totalsY + 166, 940, 126, `المطلوب     ${money(total)}`, 48);
+    // Keep the invoice clean for customers: show the breakdown only when
+    // an actual discount was applied. Never print a zero-discount row.
+    const hasDiscount = discount > 0.009;
+    let totalPlaqueY;
+    if (hasDiscount) {
+      rounded(c, 42, totalsY, 940, 142, 24, 'rgba(240,246,255,.97)', '#b5cdf2', 3);
+      c.fillStyle = 'rgba(207,224,250,.65)';
+      c.beginPath(); c.roundRect(46, totalsY + 4, 390, 134, 20); c.fill();
+      txt(c, 'الإجمالي قبل الخصم', 948, totalsY + 43, 29, NAVY, 'right');
+      txt(c, money(subtotal), 240, totalsY + 43, 31, INK);
+      txt(c, 'الخصم', 948, totalsY + 105, 29, '#147a46', 'right');
+      txt(c, `- ${money(discount)}`, 240, totalsY + 105, 31, '#147a46');
+      totalPlaqueY = totalsY + 166;
+    } else {
+      totalPlaqueY = totalsY + 34;
+    }
+    plaque(c, 42, totalPlaqueY, 940, 126, `الإجمالي المطلوب     ${money(total)}`, 46);
     return cv;
   };
 })();

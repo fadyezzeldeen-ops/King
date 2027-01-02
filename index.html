@@ -54,6 +54,54 @@
     .bidi-text { direction: auto; unicode-bidi: plaintext; text-align: start; }
     .bidi-text bdi { unicode-bidi: isolate; }
 
+    /* Clear, readable product and model names in inventory on desktop and mobile. */
+    .inventory-product-name {
+      display: block;
+      max-width: 100%;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 850;
+      line-height: 1.55;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: normal;
+      unicode-bidi: plaintext;
+      text-align: start;
+    }
+    .inventory-variants {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+      max-width: 100%;
+    }
+    .inventory-variant {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      padding: 3px 7px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: normal;
+    }
+    .inventory-variant bdi {
+      unicode-bidi: isolate;
+      overflow-wrap: anywhere;
+      text-align: start;
+    }
+    .inventory-variant .variant-qty {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-weight: 800;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
     /* Header */
     .topbar {
       background: linear-gradient(135deg, #f2f5fb 0%, #ffffff 100%);
@@ -3816,9 +3864,9 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           return `
             <tr>
               <td>
-                <strong class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.name)}</bdi></strong>
-                <div style="font-size:11px;color:var(--muted);font-family:monospace;">${escapeHtml(p.code || 'بدون كود')}</div>
-                ${vList(p).map(v => `<span class="badge ${v.qty === 0 ? 'badge-red' : v.qty <= Number(p.minQty) ? 'badge-amber' : 'badge-gray'}" style="margin:2px 0 0 2px;"><bdi dir="auto" class="bidi-text">${escapeHtml(v.name)}</bdi>: ${v.qty}</span>`).join('')}
+                <strong class="inventory-product-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.name)}</bdi></strong>
+                <div style="font-size:11px;color:var(--muted);font-family:monospace;direction:ltr;text-align:start;">${escapeHtml(p.code || 'بدون كود')}</div>
+                ${vList(p).length ? `<div class="inventory-variants">${vList(p).map(v => `<span class="inventory-variant"><bdi class="bidi-text" dir="auto">${escapeHtml(v.name)}</bdi><span class="variant-qty">${Number(v.qty) || 0}</span></span>`).join('')}</div>` : ''}
               </td>
               <td><span class="badge badge-gray">${escapeHtml(p.category)}</span></td>
               <td>${fmtMoney(w)}</td>

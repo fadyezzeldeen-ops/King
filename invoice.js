@@ -10,7 +10,7 @@
   function textDirection(value) {
     const s = String(value ?? '');
     for (const ch of s) {
-      if (/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFF]/.test(ch)) return 'rtl';
+      if (/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(ch)) return 'rtl';
       if (/[A-Za-z0-9]/.test(ch)) return 'ltr';
     }
     return 'rtl';
@@ -38,37 +38,51 @@
     while (size > minSize && c.measureText(String(value)).width > maxWidth) c.font = font(--size);
     return size;
   }
-  // Wrap by words, then by characters when a product name contains a long unbroken token.
+  // Wrap text without normalizing or deleting spaces between words.
+  // Long unbroken model codes are split only when the available width requires it.
   function wrapText(c, value, maxWidth, size = 23) {
-    c.direction = textDirection(value);
+    const text = String(value ?? '');
+    c.direction = textDirection(text);
     c.font = font(size);
-    const result = [];
+    const lines = [];
     let line = '';
-    const pushToken = (token) => {
+    const appendLongToken = (token) => {
       let part = '';
       for (const ch of Array.from(token)) {
         const candidate = part + ch;
         if (part && c.measureText(candidate).width > maxWidth) {
-          if (line) { result.push(line); line = ''; }
-          result.push(part);
+          if (line) { lines.push(line); line = ''; }
+          lines.push(part);
           part = ch;
         } else {
           part = candidate;
         }
       }
       if (part) {
-        const candidate = line ? line + ' ' + part : part;
-        if (line && c.measureText(candidate).width > maxWidth) {
-          result.push(line);
+        if (line && c.measureText(line + part).width > maxWidth) {
+          lines.push(line);
           line = part;
         } else {
-          line = candidate;
+          line += part;
         }
       }
     };
-    String(value ?? '').trim().split(/\s+/).filter(Boolean).forEach(pushToken);
-    if (line) result.push(line);
-    return result.length ? result : [''];
+    // Keep whitespace tokens intact so intentional spaces are not collapsed.
+    const tokens = text.match(/\s+|\S+/gu) || [''];
+    for (const token of tokens) {
+      if (/^\s+$/u.test(token)) {
+        if (!line || c.measureText(line + token).width <= maxWidth) line += token;
+        else { lines.push(line); line = token; }
+        continue;
+      }
+      if (c.measureText(line + token).width <= maxWidth) line += token;
+      else {
+        if (line) { lines.push(line); line = ''; }
+        appendLongToken(token);
+      }
+    }
+    if (line || !lines.length) lines.push(line);
+    return lines;
   }
   window.drawInvoice = async (items) => {
     if (!Array.isArray(items) || !items.length) throw new Error('No invoice items');
@@ -83,7 +97,7 @@
       return { it, lines, rowH };
     });
     const totalsY = tableY + tableHeadH + itemRows.reduce((sum, row) => sum + row.rowH, 0) + 38;
-    const H = Math.max(1536, totalsY + 522);
+    const H = Math.max(1536, totalsY + 800);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     // Keep the original top and bottom artwork intact. For longer invoices,
@@ -188,6 +202,35 @@
       totalPlaqueY = totalsY + 34;
     }
     plaque(c, 42, totalPlaqueY, 940, 126, `الإجمالي المطلوب     ${money(total)}`, 46);
+
+    // Refined branded footer: a restrained shop signature and WhatsApp contact.
+    // No warranty, policy, or thank-you copy is printed on the invoice.
+    const footerY = totalPlaqueY + 125;
+    c.save();
+    c.strokeStyle = '#174b91';
+    c.lineWidth = 3;
+    c.beginPath(); c.moveTo(512, footerY - 10); c.lineTo(512, footerY + 142); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#123f83'; c.font = `italic 800 43px Cairo, "Noto Sans Arabic", Tahoma, sans-serif`;
+    c.direction = 'rtl';
+    c.fillText('ملك الاسكرينات', 270, footerY + 45, 410);
+    c.fillStyle = '#174b91'; c.font = `800 20px Arial, sans-serif`; c.direction = 'ltr';
+    c.fillText('KING OF SCREEN', 270, footerY + 91, 300);
+    c.strokeStyle = '#174b91'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(95, footerY + 119); c.lineTo(445, footerY + 119); c.stroke();
+
+    // WhatsApp-style contact mark drawn with canvas primitives (no external asset dependency).
+    c.beginPath(); c.arc(578, footerY + 48, 31, 0, Math.PI * 2);
+    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#174b91'; c.stroke();
+    c.fillStyle = '#174b91'; c.font = `800 34px Arial, sans-serif`; c.direction = 'ltr';
+    c.fillText('☎', 578, footerY + 50);
+    c.fillStyle = '#102b60'; c.font = `800 39px Arial, sans-serif`; c.direction = 'ltr';
+    c.fillText('01096613570', 785, footerY + 47, 365);
+    c.fillStyle = '#174b91'; c.font = font(23); c.direction = 'rtl';
+    c.fillText('للتواصل والاستفسار', 785, footerY + 104, 360);
+    c.strokeStyle = '#174b91'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(570, footerY + 135); c.lineTo(945, footerY + 135); c.stroke();
+    c.restore();
     return cv;
   };
 })();

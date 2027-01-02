@@ -7754,5 +7754,122 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
   </script>
   <script src="invoice.js"></script>
   <script type="module" src="fb.js"></script>
+  <!-- v88: تخطيط اللاب — الهيدر صف واحد، التابات ما تتقطعش، وأزرار الدفع متساوية -->
+  <style id="v88-desktop-layout">
+  /* أي عنصر متعلّم عليه hidden يختفي فعلاً (كان شارة «وضع البائع» بتظهر لصاحب المحل) */
+  [hidden] { display:none !important; }
+
+  @media (min-width:701px){
+    html, body { max-width:100%; overflow-x:clip; }
+
+    .topbar-inner{
+      display:grid !important;
+      grid-template-columns:auto minmax(0,1fr) auto !important;
+      grid-template-areas:"brand nav bell" !important;
+      align-items:center !important;
+      gap:10px 14px !important;
+      width:100% !important;
+      max-width:100% !important;
+      flex-wrap:nowrap !important;
+    }
+
+    .brand{
+      grid-area:brand !important;
+      display:grid !important;
+      grid-template-columns:auto minmax(0,1fr) !important;
+      grid-template-areas:"logo name" "logo sync" !important;
+      align-items:center !important;
+      column-gap:8px !important;
+      row-gap:1px !important;
+      min-width:0 !important;
+      max-width:330px !important;
+      justify-self:start !important;
+      flex-wrap:nowrap !important;
+    }
+    .brand-icon{
+      grid-area:logo !important;
+      order:0 !important;
+      width:46px !important;
+      height:46px !important;
+      flex:0 0 46px !important;
+    }
+    .brand-name{
+      grid-area:name !important;
+      display:block !important;
+      align-self:end !important;
+      font-size:15px !important;
+      line-height:1.25 !important;
+      white-space:nowrap !important;
+      overflow:hidden !important;
+      text-overflow:ellipsis !important;
+      max-width:100% !important;
+    }
+    .brand > div:last-child{ grid-area:sync !important; display:block !important; min-width:0 !important; }
+    .brand h1{
+      position:absolute !important;
+      width:1px !important; height:1px !important;
+      padding:0 !important; margin:-1px !important;
+      overflow:hidden !important;
+      clip-path:inset(50%) !important;
+      white-space:nowrap !important;
+      border:0 !important;
+    }
+    .brand p{
+      display:flex !important;
+      flex-wrap:nowrap !important;
+      align-items:center !important;
+      gap:6px !important;
+      min-width:0 !important;
+      overflow:hidden !important;
+      font-size:11px !important;
+      line-height:1.35 !important;
+      white-space:nowrap !important;
+    }
+    #syncStatusText{ min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+    #roleBadge{ flex:0 0 auto !important; font-size:10.5px !important; padding:2px 7px !important; }
+
+    .nav-tabs{
+      grid-area:nav !important;
+      display:flex !important;
+      flex-wrap:nowrap !important;
+      justify-content:flex-start !important;
+      align-items:center !important;
+      gap:6px !important;
+      min-width:0 !important;
+      width:100% !important;
+      max-width:100% !important;
+      overflow-x:auto !important;
+      overflow-y:hidden !important;
+      padding:2px 1px 6px !important;
+      scrollbar-width:thin;
+      scrollbar-color:#b8cbe8 transparent;
+      overscroll-behavior-x:contain;
+    }
+    .nav-tabs::-webkit-scrollbar{ height:6px; }
+    .nav-tabs::-webkit-scrollbar-thumb{ background:#b8cbe8; border-radius:20px; }
+    .nav-tabs .tab-btn{ flex:0 0 auto !important; white-space:nowrap !important; }
+    .notification-wrap{ grid-area:bell !important; justify-self:end !important; }
+
+    /* أزرار طريقة الدفع: صف واحد متساوي بدل صف ناقص في الآخر */
+    .pay-methods{
+      display:grid !important;
+      grid-template-columns:repeat(5, minmax(0, 1fr)) !important;
+      gap:4px !important;
+    }
+    .pay-methods .pay-btn{
+      min-width:0 !important;
+      padding:6px 3px !important;
+      font-size:11px !important;
+      white-space:normal !important;
+      line-height:1.15 !important;
+      text-align:center !important;
+      overflow:hidden !important;
+      min-height:36px !important;
+      display:flex !important;
+      align-items:center !important;
+      justify-content:center !important;
+    }
+  }
+  </style>
 </body>
 </html>

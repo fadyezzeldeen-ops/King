@@ -5,9 +5,20 @@
   const logo = new Image(); logo.src = 'logo-transparent.png';
   const font = (s, weight = 800) => `${weight} ${s}px Cairo, "Noto Sans Arabic", Tahoma, sans-serif`;
   const money = n => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US')} ج.م`;
+  // Choose the paragraph direction from its first strong character. This keeps
+  // Arabic-leading names RTL while Latin/digit-leading names remain LTR.
+  function textDirection(value) {
+    const s = String(value ?? '');
+    for (const ch of s) {
+      if (/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFF]/.test(ch)) return 'rtl';
+      if (/[A-Za-z0-9]/.test(ch)) return 'ltr';
+    }
+    return 'rtl';
+  }
   function txt(c, value, x, y, size, color = INK, align = 'center', weight = 800) {
     c.save(); c.font = font(size, weight); c.fillStyle = color; c.textAlign = align;
-    c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText(String(value ?? ''), x, y, 880); c.restore();
+    c.textBaseline = 'middle'; c.direction = textDirection(value);
+    c.fillText(String(value ?? ''), x, y, 880); c.restore();
   }
   function rounded(c, x, y, w, h, r, fill, stroke = '#b9cbed', sw = 2) {
     c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill();
@@ -22,12 +33,14 @@
   }
   function fitText(c, value, maxWidth, startSize, minSize = 22) {
     let size = startSize;
+    c.direction = textDirection(value);
     c.font = font(size);
     while (size > minSize && c.measureText(String(value)).width > maxWidth) c.font = font(--size);
     return size;
   }
   // Wrap by words, then by characters when a product name contains a long unbroken token.
   function wrapText(c, value, maxWidth, size = 23) {
+    c.direction = textDirection(value);
     c.font = font(size);
     const result = [];
     let line = '';
@@ -110,10 +123,11 @@
     c.font = font(29); const labelW = c.measureText('البائع').width;
     c.font = font(33); const sellerW = c.measureText(seller).width;
     const totalW = labelW + 22 + sellerW, startX = (W - totalW) / 2;
-    txt(c, 'البائع', startX + labelW / 2, pillY + pillH / 2, 29, '#fff');
+    // Arabic RTL reading order: seller label on the right, seller name on the left.
     const gold = c.createLinearGradient(0, pillY + 10, 0, pillY + pillH - 8);
     gold.addColorStop(0, '#fff2b0'); gold.addColorStop(.5, '#f4c64e'); gold.addColorStop(1, '#c58a18');
-    txt(c, seller, startX + labelW + 22 + sellerW / 2, pillY + pillH / 2, 33, seller === 'Fady' ? gold : '#fff');
+    txt(c, seller, startX + sellerW / 2, pillY + pillH / 2, 33, seller === 'Fady' ? gold : '#fff');
+    txt(c, 'البائع', startX + sellerW + 22 + labelW / 2, pillY + pillH / 2, 29, '#fff');
 
     const dateText = date.toLocaleDateString('en-GB');
     const timeText = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

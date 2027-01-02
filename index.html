@@ -50,6 +50,9 @@
       font-family: inherit;
       font-size: 14px;
     }
+    /* Preserve natural bidirectional order for mixed Arabic/Latin product names. */
+    .bidi-text { direction: auto; unicode-bidi: plaintext; text-align: start; }
+    .bidi-text bdi { unicode-bidi: isolate; }
 
     /* Header */
     .topbar {
@@ -2321,7 +2324,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         <div class="form-grid">
           <div class="form-group full">
             <label for="prodName">اسم الصنف *</label>
-            <input type="text" id="prodName" class="input" placeholder="مثال: جراب سيليكون ايفون 15" />
+            <input type="text" id="prodName" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="مثال: جراب سيليكون ايفون 15" />
           </div>
           <div class="form-group">
             <label for="prodCategory">القسم</label>
@@ -2620,7 +2623,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         <button class="modal-close" data-close="variantModal" aria-label="إغلاق">&times;</button>
       </div>
       <div class="ms-head">
-        <input type="search" id="variantSearch" class="input ms-input" placeholder="ابحث في الموديلات..." autocomplete="off" enterkeyhint="search" aria-label="بحث في موديلات الصنف" />
+        <input type="search" id="variantSearch" class="input ms-input bidi-text" placeholder="ابحث في الموديلات..." autocomplete="off" enterkeyhint="search" aria-label="بحث في موديلات الصنف" dir="auto" style="unicode-bidi:plaintext;text-align:start;" />
       </div>
       <div class="modal-body" id="variantList" style="max-height:60vh;overflow-y:auto;"></div>
     </div>
@@ -2634,7 +2637,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         <button class="modal-close" data-close="modelSearchModal" aria-label="إغلاق">&times;</button>
       </div>
       <div class="ms-head">
-        <input type="search" id="msInput" class="input ms-input" placeholder="اسم الموديل أو الصنف أو الكود..." autocomplete="off" enterkeyhint="search" aria-label="اسم الموديل أو الكود" />
+        <input type="search" id="msInput" class="input ms-input bidi-text" placeholder="اسم الموديل أو الصنف أو الكود..." autocomplete="off" enterkeyhint="search" aria-label="اسم الموديل أو الكود" dir="auto" style="unicode-bidi:plaintext;text-align:start;" />
         <div class="ms-count" id="msCount" aria-live="polite"></div>
       </div>
       <div class="modal-body" id="msResults"></div>
@@ -3695,7 +3698,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
                   <span class="badge badge-gray">${escapeHtml(p.category)}</span>
                   <span class="badge ${badgeCls}">${qty === 0 ? 'خلص' : qty}</span>
                 </div>
-                <div class="pos-name">${escapeHtml(p.name)}</div>
+                <div class="pos-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.name)}</bdi></div>
                 ${p.code ? `<div class="pos-code">${escapeHtml(p.code)}</div>` : ''}
                 <div class="pos-price-row">
                   <span class="pos-price">${fmtMoney(p.sale)}</span>
@@ -3739,7 +3742,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           list.innerHTML = basket.map(item => `
             <div class="basket-row">
               <div class="basket-top">
-                <strong style="font-size:13px;">${escapeHtml(item.name)}</strong>
+                <strong class="bidi-text" dir="auto" style="font-size:13px;"><bdi dir="auto">${escapeHtml(item.name)}</bdi></strong>
                 <button class="btn btn-sm btn-danger" style="padding:2px 7px;" data-basket-rm="${escapeHtml(item.key)}">&times;</button>
               </div>
               <div class="basket-controls">
@@ -3813,9 +3816,9 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           return `
             <tr>
               <td>
-                <strong>${escapeHtml(p.name)}</strong>
+                <strong class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.name)}</bdi></strong>
                 <div style="font-size:11px;color:var(--muted);font-family:monospace;">${escapeHtml(p.code || 'بدون كود')}</div>
-                ${vList(p).map(v => `<span class="badge ${v.qty === 0 ? 'badge-red' : v.qty <= Number(p.minQty) ? 'badge-amber' : 'badge-gray'}" style="margin:2px 0 0 2px;">${escapeHtml(v.name)}: ${v.qty}</span>`).join('')}
+                ${vList(p).map(v => `<span class="badge ${v.qty === 0 ? 'badge-red' : v.qty <= Number(p.minQty) ? 'badge-amber' : 'badge-gray'}" style="margin:2px 0 0 2px;"><bdi dir="auto" class="bidi-text">${escapeHtml(v.name)}</bdi>: ${v.qty}</span>`).join('')}
               </td>
               <td><span class="badge badge-gray">${escapeHtml(p.category)}</span></td>
               <td>${fmtMoney(w)}</td>
@@ -4592,7 +4595,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const row = document.createElement('div');
         row.className = 'v-row';
         row.dataset.vid = v ? v.id : newVid();
-        row.innerHTML = '<input type="text" class="input v-name" placeholder="الموديل (مثال: 13 برو ماكس)" /><input type="number" class="input v-qty" min="0" step="1" placeholder="العدد" /><button type="button" class="btn btn-sm btn-danger" aria-label="مسح الموديل">&times;</button>';
+        row.innerHTML = '<input type="text" class="input v-name bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="الموديل (مثال: 13 برو ماكس)" /><input type="number" class="input v-qty" min="0" step="1" placeholder="العدد" /><button type="button" class="btn btn-sm btn-danger" aria-label="مسح الموديل">&times;</button>';
         const [name, qty] = row.querySelectorAll('input');
         if (v) { name.value = v.name; qty.value = v.qty; qty.dataset.orig = v.qty; }
         row.querySelector('button').onclick = (e) => { e.stopPropagation(); row.remove(); syncVariantTotal(); };
@@ -4677,7 +4680,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           ? `ظاهر ${MS_LIMIT} من ${found.length} — كمّل كتابة لتضييق البحث` : `${found.length} نتيجة`;
         document.getElementById('msResults').innerHTML = found.length ? found.slice(0, MS_LIMIT).map(({ p, v, left }) =>
           `<button type="button" class="btn btn-outline ms-item" data-ms-pid="${escapeHtml(p.id)}" data-ms-vid="${escapeHtml(v ? v.id : '')}" ${left <= 0 ? 'disabled' : ''}>
-            <span><strong>${escapeHtml(v ? v.name : p.name)}</strong><small>${escapeHtml(v ? p.name : p.category)}${p.code ? ' • ' + escapeHtml(p.code) : ''}</small></span>
+            <span><strong class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(v ? v.name : p.name)}</bdi></strong><small class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(v ? p.name : p.category)}</bdi>${p.code ? ' • ' + escapeHtml(p.code) : ''}</small></span>
             <span><strong>${fmtMoney(p.sale)}</strong><span class="badge ${left <= 0 ? 'badge-red' : left <= Number(p.minQty) ? 'badge-amber' : 'badge-green'}">${left <= 0 ? 'خلص' : 'متاح ' + left}</span></span>
           </button>`).join('') : '<div class="empty-state">مفيش موديلات مطابقة.</div>';
       }
@@ -4719,7 +4722,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         document.getElementById('variantList').innerHTML = vList(p).map(v => {
           const line = basket.find(b => b.key === pid + '|' + v.id);
           const left = v.qty - (mode === 'basket' && line ? line.qty : 0);
-          return `<button class="btn btn-outline v-pick" data-pick="${escapeHtml(v.id)}" data-pid="${escapeHtml(pid)}" data-mode="${mode}" ${left <= 0 ? 'disabled' : ''}><span>${escapeHtml(v.name)}</span><span class="badge ${left <= 0 ? 'badge-red' : 'badge-green'}">${left <= 0 ? 'خلص' : left}</span></button>`;
+          return `<button class="btn btn-outline v-pick" data-pick="${escapeHtml(v.id)}" data-pid="${escapeHtml(pid)}" data-mode="${mode}" ${left <= 0 ? 'disabled' : ''}><span class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(v.name)}</bdi></span><span class="badge ${left <= 0 ? 'badge-red' : 'badge-green'}">${left <= 0 ? 'خلص' : left}</span></button>`;
         }).join('');
         const search = document.getElementById('variantSearch');
         search.value = '';

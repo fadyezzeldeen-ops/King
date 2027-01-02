@@ -1804,12 +1804,30 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
  #tab-pos .pos-actions .btn{width:100%!important;min-height:42px!important;height:42px;margin:0!important;padding:0 8px!important;border-radius:10px;justify-content:center}
  #dayStatus{grid-column:1/-1;order:-2;background:#eef4ff;border-radius:10px;padding:8px;text-align:center}
  #btnOpenDay,#btnClose{grid-column:1/-1;order:-1}
- #tab-pos .pos-actions label{grid-column:1/-1;order:5;justify-content:flex-end}
+ #tab-pos .pos-actions label{grid-column:1/-1;justify-content:flex-end}
  #btnModelSearch,#posBarcodeInput,#posSearch{min-height:44px!important;height:44px;font-size:14px!important}
  #posCategories{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
  #posCategories .chip{flex:0 0 auto;min-height:36px;white-space:nowrap}
  #posGrid .pos-item{background:#fff;box-shadow:0 2px 8px rgba(11,79,200,.08)}
 }
+</style>
+<style id="ops-sheet">
+.ops-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-inline-start:4px}
+.ops-dot.on{background:#16a34a}
+#opsSheet{position:fixed;inset:0;z-index:250;background:rgba(15,37,72,.35)}
+#opsSheet[hidden]{display:none}
+.ops-card{position:absolute;inset-inline:12px;max-width:420px;margin-inline:auto;background:#fff;border:1px solid #c3d2ea;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(15,37,72,.22);max-height:calc(100dvh - 160px);overflow:auto}
+#opsSheet .pos-actions>*{order:0!important}
+#opsSheet .pos-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+#opsSheet .pos-actions .btn{width:100%;height:44px;margin:0;justify-content:center;border-radius:10px}
+#opsSheet h3{grid-column:1/-1;margin:6px 2px 0;font-size:12px;color:#5b6b85}
+#opsSheet h3:first-child{margin-top:0}
+#opsSheet h3.day-h{grid-column:auto}
+#opsSheet #dayStatus{grid-column:auto;background:none;padding:0;text-align:end;align-self:end!important}
+#opsSheet #btnOpenDay,#opsSheet #btnClose{grid-column:1/-1}
+#opsSheet label{display:none!important}
+#opsSheet #btnQuickAddFromPos{display:none!important}
+#opsSheet #btnSellers{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -1848,6 +1866,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       <nav class="nav-tabs" aria-label="التنقل الرئيسي">
         <button class="tab-btn" data-tab="dashboard">الملخص 🔒</button>
         <button class="tab-btn" data-tab="pos">بيع سريع</button>
+        <button class="tab-btn" type="button" id="btnOps" aria-expanded="false" aria-controls="opsSheet">العمليات <span class="ops-dot" id="opsDot"></span></button>
         <button class="tab-btn" data-tab="wastage">الهالك</button>
         <button class="tab-btn" data-tab="shortages">النواقص</button>
         <button class="tab-btn" data-tab="inventory">المخزن والباركود 🔒</button>
@@ -1857,6 +1876,26 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       </nav>
     </div>
   </header>
+
+  <div id="opsSheet" hidden>
+    <div class="ops-card" role="dialog" aria-label="العمليات">
+      <div class="pos-actions">
+        <h3>مع الزبون</h3>
+        <button class="btn btn-sm" id="btnReturn">مرتجع</button>
+        <button class="btn btn-sm btn-outline" id="btnLastInvoice">فاتورة آخر بيعة</button>
+        <h3 class="day-h">اليومية</h3>
+        <span id="dayStatus" style="font-size:12px;font-weight:800;align-self:center;"></span>
+        <button class="btn btn-sm btn-primary" id="btnOpenDay">بدء اليومية</button>
+        <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليومية</button>
+        <h3>الإدارة</h3>
+        <button class="btn btn-sm btn-outline" id="btnSellers">البائعين</button>
+        <button class="btn btn-sm btn-outline" id="btnQuickAddFromPos">+ صنف جديد</button>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <input type="checkbox" id="chkBeep" checked /> صوت سكانر
+              </label>
+      </div>
+    </div>
+  </div>
 
   <main class="container">
 
@@ -1892,22 +1931,6 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
     <section id="tab-pos" class="panel">
       <div class="two-col">
         <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">بيع سريع (بالكود أو بالضغط)</h2>
-            <div class="pos-actions">
-              <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input type="checkbox" id="chkBeep" checked /> صوت سكانر
-              </label>
-              <button class="btn btn-sm" id="btnReturn">مرتجع</button>
-              <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليومية</button>
-              <button class="btn btn-sm btn-primary" id="btnOpenDay">بدء اليومية</button>
-              <button class="btn btn-sm btn-outline" id="btnSellers">البائعين</button>
-              <button class="btn btn-sm btn-outline" id="btnLastInvoice">فاتورة آخر بيعة</button>
-              <span id="dayStatus" style="font-size:12px;font-weight:800;align-self:center;"></span>
-              <button class="btn btn-sm btn-outline" id="btnQuickAddFromPos">+ صنف جديد</button>
-            </div>
-          </div>
-
           <button type="button" class="btn btn-outline btn-full ms-open" id="btnModelSearch">🔍 اختار الموديل — ابحث بالاسم أو الكود</button>
 
           <div class="scanner-bar">
@@ -4109,6 +4132,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const st = document.getElementById('dayStatus');
         st.textContent = !d ? 'اليومية لسه ما بدأتش' : d.closed ? 'اليومية اتقفلت' : 'يومية ' + new Date(d.at).toLocaleDateString('ar-EG') + ' شغالة • بداية الدرج ' + fmtMoney(d.amount);
         st.style.color = d && !d.closed ? 'var(--green)' : 'var(--amber)';
+        document.getElementById('opsDot').classList.toggle('on', !!d && !d.closed);
         // زرار واحد: "بدء" قبل اليومية، وبعدها "تقفيل"
         document.getElementById('btnOpenDay').style.display = d ? 'none' : '';
         const close = document.getElementById('btnClose');
@@ -5042,7 +5066,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       });
       document.getElementById('btnAddVariant').addEventListener('click', () => addVariantRow());
       document.getElementById('variantRows').addEventListener('input', syncVariantTotal);
-      document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
       document.body.addEventListener('click', (e) => {
         const target = e.target.closest('button, [data-add-basket]');
@@ -5447,6 +5471,21 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       }
     })();
   
+  </script>
+  <script>
+  (function () {
+    var tab = document.getElementById('btnOps'), sheet = document.getElementById('opsSheet');
+    function set(open) {
+      if (open) sheet.firstElementChild.style.top = (document.querySelector('.topbar').getBoundingClientRect().bottom + 8) + 'px';
+      sheet.hidden = !open;
+      tab.setAttribute('aria-expanded', open);
+    }
+    tab.addEventListener('click', function () { set(sheet.hidden); });
+    // أي زرار جوه القائمة (أو ضغطة برة) يقفلها، ووظيفة الزرار بتشتغل زي ما هي
+    sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('button')) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+    document.querySelectorAll('.tab-btn[data-tab]').forEach(function (b) { b.addEventListener('click', function () { set(false); }); });
+  })();
   </script>
   <script src="invoice.js"></script>
   <script type="module" src="fb.js"></script>

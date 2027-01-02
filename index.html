@@ -2037,7 +2037,11 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
     <!-- SHORTAGES / CUSTOMER REQUESTS -->
     <section id="tab-shortages" class="panel">
       <div class="card">
-        <div class="card-header">
+        <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><h2 class="card-title" style="margin:0;">من المخزن: خلص أو قرب يخلص</h2><span class="shortage-count" id="autoShortageCount">0</span></div>
+        <div id="autoShortageList" class="shortage-list"></div>
+      </div>
+      <div class="card-header">
           <h2 class="card-title">تسجيل حاجة ناقصة</h2>
           <span class="shortage-count" id="shortageActiveCount">0</span>
         </div>
@@ -2291,7 +2295,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           </div>
           <div class="form-group">
             <label for="prodMinQty">تنبيه النواقص عند</label>
-            <input type="number" id="prodMinQty" class="input" min="0" step="1" value="3" />
+            <input type="number" id="prodMinQty" class="input" min="0" step="1" value="2" />
           </div>
           <div class="form-group full">
             <label><input type="checkbox" id="prodHasVariants" /> الصنف ده ليه موديلات</label>
@@ -2816,6 +2820,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         state.products.forEach(sumV);
         base = clone(state);
         storeLocal();
+        if (migrateMinQty()) saveState();
         renderAll();
         setSyncStatus('#34d399', 'متزامن لايف ☁️');
       }
@@ -3524,7 +3529,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           lowBox.innerHTML = '<div class="empty-state">مفيش نواقص حالياً — كل الأصناف متوفرة.</div>';
         } else {
           lowBox.innerHTML = lowStockItems.sort((a, b) => a.qty - b.qty).map(({ p, qty, label }) => {
-            const isOut = qty === 0;
+            const isOut = qty <= 0;
             return `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);">
                 <div>
@@ -3955,7 +3960,27 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         showToast('تم تصدير سجل الهالك CSV.', 'success');
       }
 
+      function renderAutoShortages() {
+        const rows = state.products.flatMap(lowRows).sort((a, b) => a.qty - b.qty);
+        document.getElementById('autoShortageCount').textContent = rows.length;
+        document.getElementById('autoShortageList').innerHTML = rows.length ? rows.map(({ p, qty, label }) =>
+          `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(label)}</div><div class="shortage-meta">${escapeHtml(p.category || 'أخرى')}</div></div><span class="badge ${qty <= 0 ? 'badge-red' : 'badge-amber'}">${qty <= 0 ? 'خلص' : 'متبقي ' + qty}</span></div>`
+        ).join('') : '<div class="empty-state">كل الأصناف متوفرة.</div>';
+      }
+
+      // مرة واحدة لكل صنف: حد التنبيه القديم 3 يبقى 2
+      function migrateMinQty() {
+        let changed = false;
+        state.products.forEach(p => {
+          if (p.m2) return;
+          if (Number(p.minQty) === 3) p.minQty = 2;
+          p.m2 = true; changed = true;
+        });
+        return changed;
+      }
+
       function renderShortages() {
+        renderAutoShortages();
         const active = (state.shortages || []).slice().sort((a,b) => new Date(b.date) - new Date(a.date));
         const history = (state.shortageHistory || []).slice().sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
         document.getElementById('shortageActiveCount').textContent = active.length;
@@ -4377,7 +4402,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         document.getElementById('prodWholesale').value = '';
         document.getElementById('prodSale').value = '';
         document.getElementById('prodQty').value = '';
-        document.getElementById('prodMinQty').value = '3';
+        document.getElementById('prodMinQty').value = '2';
         fillVariantForm(null);
         updateProfitPreview();
         openModal('productModal');
@@ -4590,7 +4615,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         } else {
           state.products.unshift({
             id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-            name, category, code, wholesale, sale, qty, minQty, ...extra
+            name, category, code, wholesale, sale, qty, minQty, m2: true, ...extra
           });
           sumV(state.products[0]);
           showToast('تمت إضافة الصنف للمخزن.', 'success');
@@ -5135,6 +5160,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       try { base = JSON.parse(localStorage.getItem(BASE_KEY)); } catch (e) {}
       if (!base) base = clone(state);
       storeLocal();
+      if (migrateMinQty()) saveState();
       renderAll();
       window.startSync = initCloudSync;
       setSyncStatus('#f59e0b', 'بيحمّل المزامنة...');
@@ -5161,11 +5187,14 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const todayExpenses = filterByDate(state.expenses, 'today');
         const cashSales = sum(todaySales.filter(x => (x.payment || 'كاش') === 'كاش'), 'total');
         const cashExpenses = sum(todayExpenses, 'amount');
-        const expected = cashSales - cashExpenses;
+        // فلوس مرتجع النهارده لبيعة من يوم قديم خرجت من الدرج
+        const today = new Date().toDateString();
+        const oldCashReturns = sum((state.returns || []).filter(x => new Date(x.date).toDateString() === today && new Date(x.saleDate).toDateString() !== today && (x.payment || 'كاش') === 'كاش'), 'total');
+        const expected = cashSales - cashExpenses - oldCashReturns;
         const diff = Math.round((counted - float - expected) * 100) / 100;
         (state.closings = state.closings || []).unshift({
           id: 'c_' + Date.now(), date: new Date().toISOString(), counted, float, expected, diff,
-          cashSales, cashExpenses, salesCount: todaySales.length,
+          cashSales, cashExpenses, oldCashReturns, salesCount: todaySales.length,
           discountTotal: sum(todaySales, 'discount'),
           expensesSnapshot: todayExpenses.map(x => ({ title: x.title, category: x.category, amount: Number(x.amount)||0, date: x.date })),
           reducedSalesSnapshot: todaySales.filter(x => Number(x.discount)>0 || x.priceOverride || (Number(x.listPrice)>0 && Number(x.salePrice)<Number(x.listPrice))).map(x => ({ name:x.name, qty:x.qty, listPrice:x.listPrice, salePrice:x.salePrice, discount:x.discount, total:x.total, date:x.date }))

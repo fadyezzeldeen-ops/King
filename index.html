@@ -1161,6 +1161,96 @@
       .tab-btn { min-height: 40px; padding: 7px 10px; font-size: 12px; }
     }
 
+
+/* ===== King of Screens POS refresh ===== */
+:root{
+ --bg:#f4f7fb;--surface:#fff;--surface-2:#f7f9fc;--text:#17243b;
+ --muted:#718096;--border:#e5eaf2;--primary:#102b52;--accent:#2463d4;
+ --accent-soft:#edf4ff;--accent-dark:#174eaa;--radius:16px;
+ --shadow:0 5px 20px rgba(16,43,82,.06);
+ --font:'Cairo',Tahoma,sans-serif;
+}
+body{font-family:var(--font);background:#f4f7fb;padding-bottom:90px}
+.topbar{background:#102b52;color:#fff;padding:8px 14px;box-shadow:0 3px 14px #102b5224}
+.topbar-inner{min-height:48px;flex-wrap:nowrap}
+.brand-icon{width:38px!important;height:38px!important;flex:0 0 38px!important;border-radius:10px!important;background:#fff!important;overflow:hidden}
+.brand h1,.brand h1 span{color:#fff!important;font-size:15px}
+.brand p{color:#c8d7ed!important}
+.topbar .nav-tabs{display:flex}
+.tab-btn{color:#dce8f8;border-color:#ffffff20;background:#ffffff0d}
+.tab-btn.active{background:#fff;color:#102b52;border-color:#fff}
+.container{margin:12px auto 0;padding:0 12px}
+#tab-pos .two-col{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr);gap:12px}
+#tab-pos .two-col>.card:first-child{order:0}
+#tab-pos .two-col>.card:last-child{order:1}
+#tab-pos .two-col>.card{border:1px solid #e7edf5;box-shadow:0 5px 20px rgba(16,43,82,.045);border-radius:17px;padding:13px}
+#tab-pos .card-header{border:0;padding:0 0 8px;margin-bottom:8px}
+#tab-pos .card-title{font-size:15px;color:#152c4d}
+#tab-pos .pos-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#tab-pos .pos-actions #dayStatus{margin-inline-start:auto}
+#btnModelSearch{display:none!important}
+#posBarcodeInput{width:100%;height:46px!important;min-height:46px!important;background:#f7f9fd!important;border:1.5px solid #dce5f1!important;border-radius:13px!important;padding:0 42px 0 12px!important;font-size:14px!important;color:#17243b!important}
+#posBarcodeInput::placeholder{color:#8795a9}
+.scanner-bar{position:relative;background:transparent;border:0;padding:0;margin:0 0 10px}
+.scanner-bar:before{content:'⌕';position:absolute;right:13px;top:5px;z-index:1;font-size:26px;color:#718096}
+#btnScanAdd,#posSearch{display:none!important}
+#posCategories{display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 9px;margin:0}
+#posCategories::-webkit-scrollbar{display:none}
+#posCategories .chip{flex:0 0 auto;border:1px solid #e3eaf3;background:#fff;color:#61718a;border-radius:999px;padding:7px 13px;font-size:12px}
+#posCategories .chip.active{background:#174eaa;color:#fff;border-color:#174eaa}
+#posGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#posGrid .pos-item{min-height:112px;background:#fff;border:1px solid #e8edf4;border-radius:15px;padding:11px;box-shadow:0 3px 12px rgba(20,48,83,.045);gap:7px}
+#posGrid .pos-item:active{transform:scale(.98)}
+#posGrid .pos-name{font-size:12.5px;line-height:1.45;color:#1b2d48}
+#posGrid .pos-price{font-size:15px;color:#1557b7}
+#posGrid .pos-code{font-size:10px;color:#8390a3}
+#posGrid .badge{font-size:9px}
+#tab-pos .two-col>.card:last-child{position:relative}
+#tab-pos .summary-box{background:#102b52;color:#fff;border-radius:14px}
+#tab-pos .summary-line.total{border-color:#ffffff30}
+#tab-pos .btn-primary{background:#2463d4;color:#fff}
+#tab-pos .btn-dark{background:#102b52;color:#fff}
+#tab-pos .btn-outline{border-color:#dce5f1;color:#40516a;background:#fff}
+#tab-pos .btn-danger{background:#fff1f1;color:#c43c46}
+#tab-pos .basket-row{background:#f8fafd;border-color:#e9eef5}
+.pos-more-actions{position:relative}.pos-more-actions summary{list-style:none;cursor:pointer}.pos-more-actions summary::-webkit-details-marker{display:none}.pos-more-pop{position:absolute;top:34px;right:0;z-index:30;display:grid;gap:5px;min-width:145px;padding:8px;background:#fff;border:1px solid #e4eaf2;border-radius:12px;box-shadow:0 10px 28px #102b5220}.mobile-bottom-nav{display:none}
+.more-menu{display:none}
+@media(max-width:700px){
+ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ .topbar{position:sticky;top:0;padding:7px 12px}
+ .topbar-inner{min-height:43px}
+ .brand-icon{width:34px!important;height:34px!important;flex-basis:34px!important}
+ .brand h1{font-size:14px!important}
+ .brand p{font-size:9px}
+ .topbar .nav-tabs{display:none!important}
+ .container{margin-top:9px;padding:0 10px}
+ #tab-pos .two-col{display:flex;flex-direction:column;gap:10px}
+ #tab-pos .two-col>.card:first-child{order:0;width:100%;padding:12px}
+ #tab-pos .two-col>.card:last-child{order:1;width:100%;padding:12px}
+ #tab-pos .card-header{align-items:center}
+ #tab-pos .pos-actions{gap:4px}
+ #tab-pos .pos-actions label{font-size:10px!important}
+ #tab-pos .pos-actions #btnQuickAddFromPos{font-size:10px;padding:5px 8px}
+ #posGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #posGrid .pos-item{min-height:108px;padding:9px}
+ .mobile-bottom-nav{position:fixed;display:grid;grid-template-columns:repeat(5,1fr);align-items:stretch;gap:2px;bottom:0;left:0;right:0;z-index:90;background:#fff;border-top:1px solid #e5eaf2;padding:7px 7px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 -5px 20px #102b5210}
+ .mobile-bottom-nav button,.mobile-bottom-nav summary{border:0;background:transparent;color:#8290a4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 10px var(--font);min-height:48px;cursor:pointer}
+ .mobile-bottom-nav .nav-icon{font-size:19px;line-height:1.2}
+ .mobile-bottom-nav button.active{color:#1557b7}
+ .mobile-bottom-nav button.active .nav-icon{background:#edf4ff;border-radius:11px;padding:3px 12px}
+ .more-menu{display:block;position:relative}
+ .more-menu details{position:relative}
+ .more-menu details[open] .more-pop{display:grid}
+ .more-pop{display:none;position:absolute;bottom:59px;left:0;width:190px;background:#fff;border:1px solid #e4eaf2;border-radius:15px;padding:7px;box-shadow:0 12px 35px #102b5225;gap:3px}
+ .more-pop button{display:flex;flex-direction:row;justify-content:flex-start;min-height:39px;padding:7px 10px;border-radius:9px;color:#34445c;font-size:12px}
+ .more-pop button:active{background:#edf4ff}
+ .more-pop .menu-divider{height:1px;background:#edf0f5;margin:4px}
+ #tab-pos .summary-box{padding:11px}
+}
+@media(min-width:701px){
+ .mobile-bottom-nav{display:none!important}
+}
+
 </style>
 
 <style id="king-v40-navigation-final">
@@ -1791,6 +1881,72 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
   #tab-pos #dayStatus{grid-column:1/-1;text-align:center}
 }
 </style>
+<style id="pos-polish">
+@media (max-width:700px){
+ .topbar .brand-name{display:none!important}
+ .topbar .brand-icon{width:96px!important;height:48px!important;border:0!important;background:transparent!important}
+ .nav-tabs{gap:6px!important}
+ .nav-tabs .tab-btn{padding:8px 12px!important;min-height:38px!important;font-size:13px!important}
+ #tab-pos .card{padding:12px!important}
+ #tab-pos .card-header{display:block!important}
+ #tab-pos .card-title{margin-bottom:10px}
+ #tab-pos .pos-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;width:100%}
+ #tab-pos .pos-actions .btn{width:100%!important;min-height:42px!important;height:42px;margin:0!important;padding:0 8px!important;border-radius:10px;justify-content:center}
+ #dayStatus{grid-column:1/-1;order:-2;background:#eef4ff;border-radius:10px;padding:8px;text-align:center}
+ #btnOpenDay,#btnClose{grid-column:1/-1;order:-1}
+ #tab-pos .pos-actions label{grid-column:1/-1;order:5;justify-content:flex-end}
+ #btnModelSearch,#posBarcodeInput,#posSearch{min-height:44px!important;height:44px;font-size:14px!important}
+ #posCategories{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ #posCategories .chip{flex:0 0 auto;min-height:36px;white-space:nowrap}
+ #posGrid .pos-item{background:#fff;box-shadow:0 2px 8px rgba(11,79,200,.08)}
+}
+</style>
+
+<style id="visual-system-review-v3">
+:root{--bg:#f4f7fb;--surface:#fff;--text:#17243b;--muted:#718096;--border:#e5eaf2;--primary:#102b52;--accent:#2463d4;--radius:16px}
+html{background:var(--bg)} body{background:var(--bg);color:var(--text);font-family:'Cairo',Tahoma,Arial,sans-serif}
+.topbar{background:#102b52!important;color:#fff!important;border-bottom:1px solid #1c3b65}
+.topbar .brand h1,.topbar .brand h1 span{color:#fff!important}
+.topbar .brand p{color:#c8d7ed!important}
+.topbar .nav-tabs .tab-btn{color:#dce8f8!important;background:#ffffff0d!important;border:1px solid #ffffff24!important}
+.topbar .nav-tabs .tab-btn.active{background:#fff!important;color:#102b52!important;border-color:#fff!important}
+.container{max-width:1240px}
+.panel>.card,.panel>.two-col>.card,.panel .card{border:1px solid #e6ecf4;border-radius:16px;box-shadow:0 4px 18px rgba(16,43,82,.045);background:#fff}
+.card-title{color:#183354;font-weight:800;letter-spacing:0}
+.card-header{gap:10px}
+.input,.select,textarea{border:1px solid #dce5f0!important;border-radius:11px!important;background:#fbfcfe!important;color:#17243b!important}
+.input:focus,.select:focus,textarea:focus{outline:0;border-color:#6b9be8!important;box-shadow:0 0 0 3px #2463d41a!important}
+.btn{border-radius:11px;font-weight:700}
+.btn-primary{background:#2463d4!important;border-color:#2463d4!important;color:#fff!important}
+.btn-dark{background:#102b52!important;border-color:#102b52!important;color:#fff!important}
+.btn-outline{background:#fff!important;border-color:#d8e2ef!important;color:#334a68!important}
+.btn-danger{background:#fff1f1!important;border-color:#f4d6d8!important;color:#b8323c!important}
+.badge{border-radius:999px}
+#tab-pos .pos-more-pop{background:#fff}
+#tab-pos .pos-more-pop button{justify-content:flex-start}
+#posBarcodeInput{padding-right:44px!important}
+#tab-pos .card:first-child .toolbar{display:none}
+.mobile-bottom-nav{border-top:1px solid #e2e9f2!important}
+.mobile-bottom-nav button.active{color:#174eaa!important}
+.mobile-bottom-nav button.active .nav-icon{background:#edf4ff!important}
+@media(max-width:700px){
+ .topbar{padding:6px 11px!important}
+ .topbar-inner{min-height:42px!important}
+ .brand-icon{width:34px!important;height:34px!important;flex-basis:34px!important}
+ .brand h1{font-size:14px!important;line-height:1.3}
+ .brand p{font-size:9px!important}
+ .panel>.two-col,.panel .two-col{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .panel .card{padding:12px!important}
+ .card-title{font-size:14px!important}
+ .panel .card-header{align-items:center;flex-wrap:wrap}
+ #tab-pos .two-col>.card:first-child{order:0}
+ #tab-pos .two-col>.card:last-child{order:1}
+ #posGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #posGrid .pos-item{min-width:0}
+ .mobile-bottom-nav button,.mobile-bottom-nav summary{font-family:'Cairo',Tahoma,Arial,sans-serif!important}
+}
+</style>
+
 </head>
 <body>
   <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
@@ -1878,11 +2034,16 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
               <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input type="checkbox" id="chkBeep" checked /> صوت سكانر
               </label>
-              <button class="btn btn-sm" id="btnReturn">مرتجع</button>
-              <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليومية</button>
-              <button class="btn btn-sm btn-primary" id="btnOpenDay">بدء اليومية</button>
-              <button class="btn btn-sm btn-outline" id="btnSellers">البائعين</button>
-              <button class="btn btn-sm btn-outline" id="btnLastInvoice">فاتورة آخر بيعة</button>
+              <details class="pos-more-actions">
+                <summary class="btn btn-sm btn-outline">⋯ المزيد</summary>
+                <div class="pos-more-pop">
+                  <button class="btn btn-sm btn-outline" id="btnOpenDay">بدء اليومية</button>
+                  <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليومية</button>
+                  <button class="btn btn-sm btn-outline" id="btnReturn">مرتجع</button>
+                  <button class="btn btn-sm btn-outline" id="btnSellers">البائعين</button>
+                  <button class="btn btn-sm btn-outline" id="btnLastInvoice">فاتورة آخر بيعة</button>
+                </div>
+              </details>
               <span id="dayStatus" style="font-size:12px;font-weight:800;align-self:center;"></span>
               <button class="btn btn-sm btn-outline" id="btnQuickAddFromPos">+ صنف جديد</button>
             </div>
@@ -1891,7 +2052,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           <button type="button" class="btn btn-outline btn-full ms-open" id="btnModelSearch">🔍 اختار الموديل — ابحث بالاسم أو الكود</button>
 
           <div class="scanner-bar">
-            <input type="text" id="posBarcodeInput" placeholder="الكود أو الباركود + Enter" autocomplete="off" />
+            <input type="text" id="posBarcodeInput" placeholder="ابحث بالاسم أو الكود أو امسح الباركود" autocomplete="off" />
             <button class="btn btn-sm btn-dark" id="btnScanAdd">إضافة بالكود</button>
           </div>
 
@@ -3521,6 +3682,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           if (sf) sf.value = 'today';
         }
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.mobile-bottom-nav [data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
         document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
         renderAll();
         if (tab === 'dashboard' || tab === 'sales') autoBackup();
@@ -4504,6 +4666,8 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           return;
         }
         input.value = '';
+        document.getElementById('posSearch').value = '';
+        renderPos();
         beep(true);
         if (hasV(match)) { input.blur(); openVariantPicker(match.id, 'basket'); return; }
         addToBasket(match.id);
@@ -5105,6 +5269,10 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         }
       });
 
+      document.getElementById('posBarcodeInput').addEventListener('input', (e) => {
+        const search = document.getElementById('posSearch');
+        if (search) { search.value = e.target.value; renderPos(); }
+      });
       document.getElementById('posBarcodeInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); handleBarcodeSubmit(); }
       });
@@ -5430,5 +5598,20 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
   </script>
   <script src="invoice.js"></script>
   <script type="module" src="fb.js"></script>
+  <nav class="mobile-bottom-nav" aria-label="التنقل الرئيسي">
+    <button type="button" data-tab="dashboard" class="active"><span class="nav-icon">⌂</span><span>الرئيسية</span></button>
+    <button type="button" data-tab="pos"><span class="nav-icon">▣</span><span>بيع سريع</span></button>
+    <button type="button" data-tab="inventory"><span class="nav-icon">▤</span><span>المخزن</span></button>
+    <button type="button" data-tab="sales"><span class="nav-icon">↗</span><span>المبيعات</span></button>
+    <div class="more-menu"><details>
+      <summary><span class="nav-icon">•••</span><span>المزيد</span></summary>
+      <div class="more-pop">
+        <button type="button" data-tab="wastage">الهالك</button>
+        <button type="button" data-tab="shortages">النواقص</button>
+        <button type="button" data-tab="expenses">المصروفات</button>
+        <button type="button" data-tab="backup">النسخ والمزامنة</button>
+      </div>
+    </details></div>
+  </nav>
 </body>
 </html>

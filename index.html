@@ -1929,6 +1929,107 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
   #invoiceModal .invoice-modal-body{ padding:8px; }
 }
 </style>
+
+<style id="inventory-rows-v78">
+/* v78: شاشة المخزن — سطر واحد لكل صنف، والموديلات في نافذة من تحت.
+   نفس ألوان وحدود البرنامج (أزرق/كحلي/رمادي فاتح) من غير أي تغيير في الهوية. */
+.inv-hint{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:11px; color:var(--muted); font-weight:700; margin:2px 0 8px;
+}
+.inv-hint b{ color:#0b4fc8; font-weight:800; }
+.inv-list{ display:flex; flex-direction:column; gap:6px; }
+.inv-row{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  width:100%; text-align:start; cursor:pointer; font-family:inherit; color:var(--text);
+  background:#fff; border:1px solid #c2d2eb; border-radius:12px;
+  padding:7px 9px; min-height:54px;
+  transition:border-color .14s ease, background .14s ease;
+}
+.inv-row:hover{ border-color:#8fb4e8; }
+.inv-row:active{ background:#eef4ff; border-color:#367ae2; }
+.inv-main{ display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 auto; }
+.inv-name{
+  font-size:13px; font-weight:850; color:#0f2548; line-height:1.35;
+  overflow-wrap:anywhere; unicode-bidi:plaintext; text-align:start;
+}
+.inv-meta{
+  display:flex; align-items:center; gap:5px; flex-wrap:wrap;
+  font-size:10.5px; color:var(--muted); font-weight:700; line-height:1.5;
+}
+.inv-meta-2{ font-size:10px; }
+.inv-num b{ color:#0f2548; font-weight:800; direction:ltr; unicode-bidi:isolate; }
+.inv-dot{ opacity:.4; }
+.inv-models{ color:#0b4fb7; font-weight:800; }
+.inv-side{ display:flex; align-items:center; gap:2px; flex:0 0 auto; }
+.inv-qty{
+  min-width:32px; text-align:center; font-size:12px; font-weight:800;
+  padding:3px 8px; border:1px solid #c2d2eb; direction:ltr; unicode-bidi:isolate;
+}
+.inv-chevron{ font-size:18px; color:#8aa4cc; line-height:1; padding:0 2px; transform:translateY(-1px); direction:ltr; unicode-bidi:isolate; }
+
+/* ===== نافذة موديلات الصنف (شيت من تحت) ===== */
+.inv-sheet-backdrop{
+  position:fixed; inset:0; background:rgba(10,45,110,.42);
+  opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:205;
+}
+.inv-sheet-backdrop.open{ opacity:1; pointer-events:auto; }
+.inv-sheet{
+  position:fixed; inset-inline:0; bottom:0; z-index:206;
+  background:#fff; border-radius:20px 20px 0 0;
+  box-shadow:0 -12px 40px rgba(10,45,110,.28);
+  transform:translateY(105%); visibility:hidden;
+  transition:transform .22s ease, visibility .22s ease;
+  max-height:80vh; display:flex; flex-direction:column;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+}
+.inv-sheet.open{ transform:translateY(0); visibility:visible; }
+.inv-sheet-handle{ width:44px; height:4px; border-radius:99px; background:#c2d2eb; margin:8px auto 4px; flex:0 0 auto; }
+.inv-sheet-head{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+  padding:6px 14px 10px; border-bottom:1px solid #c2d2eb; flex:0 0 auto;
+}
+.inv-sheet-headtext{ min-width:0; flex:1 1 auto; }
+.inv-sheet-title{ font-size:14.5px; font-weight:850; color:#0f2548; line-height:1.4; overflow-wrap:anywhere; }
+.inv-sheet-sub{ font-size:11.5px; color:var(--muted); font-weight:700; margin-top:3px; line-height:1.6; }
+.inv-sheet-sub b{ color:#0f2548; font-weight:800; }
+.inv-sheet-x{
+  flex:0 0 auto; width:34px; height:34px; border-radius:10px; border:1px solid #c2d2eb;
+  background:#f2f5fb; color:#0b4fc8; font-size:19px; font-weight:800; line-height:1; cursor:pointer;
+}
+.inv-sheet-rows{
+  overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  padding:8px 12px; display:flex; flex-direction:column; gap:6px; flex:1 1 auto; min-height:0;
+}
+.inv-sheet-row{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  border:1px solid #c2d2eb; border-radius:11px; background:#f8fafc; padding:6px 10px; min-height:46px;
+}
+.inv-sheet-name{ font-size:13px; font-weight:800; color:#0f2548; overflow-wrap:anywhere; min-width:0; }
+.qty-box button:disabled{ opacity:.35; cursor:not-allowed; }
+.inv-sheet-actions{
+  flex:0 0 auto; display:flex; flex-wrap:wrap; gap:6px;
+  padding:8px 12px 4px; border-top:1px solid #e6edf8;
+}
+.inv-sheet-actions:empty{ display:none; }
+.inv-sheet-actions .btn{ flex:1 1 auto; }
+.inv-sheet-foot{
+  flex:0 0 auto; padding:8px 12px 4px; border-top:1px solid #c2d2eb; background:#f2f5fb;
+}
+.inv-sheet-total{
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:12.5px; font-weight:800; color:#0f2548; padding:2px 2px 2px;
+}
+.inv-sheet-note{ font-size:10.5px; color:var(--muted); font-weight:700; padding:0 2px 8px; }
+@media (min-width:760px){
+  .inv-row{ min-height:58px; padding:9px 12px; }
+  .inv-name{ font-size:14px; }
+  .inv-meta{ font-size:11.5px; }
+  .inv-meta-2{ font-size:11px; }
+  .inv-sheet{ inset-inline:auto; right:50%; transform:translate(50%,105%); width:520px; border-radius:20px 20px 0 0; }
+  .inv-sheet.open{ transform:translate(50%,0); }
+}
+</style>
 </head>
 <body>
   <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
@@ -2126,23 +2227,8 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           </select>
         </div>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>الكود / الصنف</th>
-                <th>القسم</th>
-                <th>الجملة</th>
-                <th>البيع</th>
-                <th>المكسب / قطعة</th>
-                <th>الكمية</th>
-                <th>قيمة المتبقي (جملة)</th>
-                <th>إجراءات</th>
-              </tr>
-            </thead>
-            <tbody id="invTableBody"></tbody>
-          </table>
-        </div>
+        <div class="inv-hint"><span>دوس على الصنف تشوف موديلاته وتعدّل الكميات</span><b id="invCount">0 صنف</b></div>
+        <div class="inv-list" id="invList"></div>
       </div>
     </section>
 
@@ -2849,6 +2935,26 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         <button class="btn btn-outline" data-close="changePinModal">إلغاء</button>
         <button class="btn btn-green" id="btnSaveNewPin">حفظ الباسورد</button>
       </div>
+    </div>
+  </div>
+
+  <!-- v78: نافذة موديلات الصنف — شيت من تحت، والقايمة باينة وراها -->
+  <div class="inv-sheet-backdrop" id="invSheetBackdrop"></div>
+  <div class="inv-sheet" id="invSheet" role="dialog" aria-modal="true" aria-labelledby="invSheetTitle" aria-hidden="true">
+    <div class="inv-sheet-handle" aria-hidden="true"></div>
+    <div class="inv-sheet-head">
+      <div class="inv-sheet-headtext">
+        <div class="inv-sheet-title bidi-text" id="invSheetTitle" dir="auto"></div>
+        <div class="inv-sheet-sub" id="invSheetSub"></div>
+      </div>
+      <button type="button" class="inv-sheet-x" data-inv-sheet-close aria-label="إغلاق">&times;</button>
+    </div>
+    <div class="inv-sheet-rows" id="invSheetRows"></div>
+    <div class="inv-sheet-actions" id="invSheetActions"></div>
+    <div class="inv-sheet-foot">
+      <div class="inv-sheet-total"><span>إجمالي الكمية</span><b id="invSheetTotalQty">0 قطعة</b></div>
+      <div class="inv-sheet-note" id="invSheetProfit"></div>
+      <button type="button" class="btn btn-primary btn-full" data-inv-sheet-close>تم</button>
     </div>
   </div>
 
@@ -3954,43 +4060,129 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           return matchQ && matchCat && matchStock;
         });
 
-        const tbody = document.getElementById('invTableBody');
+        const list = document.getElementById('invList');
+        const countEl = document.getElementById('invCount');
+        if (countEl) countEl.textContent = `${filtered.length} صنف`;
+        if (!list) return;
         if (!filtered.length) {
-          tbody.innerHTML = '<tr><td colspan="8" class="empty-state">مفيش أصناف مطابقة.</td></tr>';
+          list.innerHTML = '<div class="empty-state">مفيش أصناف مطابقة.</div>';
+          if (invSheetPid) closeInvSheet();
           return;
         }
 
-        tbody.innerHTML = filtered.map(p => {
+        list.innerHTML = filtered.map(p => {
           const qty = Number(p.qty) || 0;
           const w = Number(p.wholesale) || 0;
           const s = Number(p.sale) || 0;
           const profit = s - w;
           const pct = s > 0 ? ((profit / s) * 100).toFixed(0) : '0';
           const badgeCls = qty === 0 ? 'badge-red' : qty <= Number(p.minQty) ? 'badge-amber' : 'badge-green';
+          const models = vList(p);
           return `
-            <tr>
-              <td>
-                <strong class="inventory-product-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.name)}</bdi></strong>
-                <div style="font-size:11px;color:var(--muted);font-family:monospace;direction:ltr;text-align:start;">${escapeHtml(p.code || 'بدون كود')}</div>
-                ${vList(p).length ? `<div class="inventory-variants">${vList(p).map(v => `<span class="inventory-variant"><bdi class="bidi-text" dir="auto">${escapeHtml(v.name)}</bdi><span class="variant-qty">${Number(v.qty) || 0}</span></span>`).join('')}</div>` : ''}
-              </td>
-              <td><span class="badge badge-gray">${escapeHtml(p.category)}</span></td>
-              <td>${fmtMoney(w)}</td>
-              <td><strong>${fmtMoney(s)}</strong></td>
-              <td style="color:${profit >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${fmtMoney(profit)} (${pct}%)</td>
-              <td><span class="badge ${badgeCls}">${qty === 0 ? 'خلص' : qty + ' قطعة'}</span></td>
-              <td>${fmtMoney(qty * w)}</td>
-              <td>
-                <details class="more"><summary>⋯</summary><div class="actions-cell">
-                  <button class="btn btn-sm btn-primary" data-print-bc="${escapeHtml(p.id)}">باركود</button>
-                  <button class="btn btn-sm btn-green" data-quick-sell="${escapeHtml(p.id)}" ${qty === 0 ? 'disabled style="opacity:.4;cursor:not-allowed;"' : ''}>بيع 1</button>
-                  <button class="btn btn-sm btn-outline" data-restock="${escapeHtml(p.id)}">تزويد</button>
-                  <button class="btn btn-sm btn-outline" data-edit-prod="${escapeHtml(p.id)}">تعديل</button>
-                  <button class="btn btn-sm btn-danger" data-del-prod="${escapeHtml(p.id)}">حذف</button>
-                </div></details>
-              </td>
-            </tr>`;
+            <button type="button" class="inv-row" data-open-item="${escapeHtml(p.id)}" aria-label="موديلات ${escapeHtml(p.name)}">
+              <span class="inv-main">
+                <span class="inv-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.name)}</bdi></span>
+                <span class="inv-meta">
+                  <span class="badge badge-gray">${escapeHtml(p.category || 'أخرى')}</span>
+                  <span class="inv-num">جملة <b>${fmtMoney(w)}</b></span>
+                  <span class="inv-dot">·</span>
+                  <span class="inv-num">بيع <b>${fmtMoney(s)}</b></span>
+                </span>
+                <span class="inv-meta inv-meta-2">
+                  <span class="inv-num" style="color:${profit >= 0 ? 'var(--green)' : 'var(--red)'};">مكسب <b>${fmtMoney(profit)}</b> (${pct}%)</span>
+                  <span class="inv-dot">·</span>
+                  <span class="inv-num">متبقي بـ <b>${fmtMoney(qty * w)}</b></span>
+                  <span class="inv-dot">·</span>
+                  <span class="inv-models">${models.length ? models.length + ' موديلات' : 'بدون موديلات'}</span>
+                </span>
+              </span>
+              <span class="inv-side">
+                <span class="inv-qty badge ${badgeCls}">${qty === 0 ? 'خلص' : qty}</span>
+                <span class="inv-chevron" aria-hidden="true">‹</span>
+              </span>
+            </button>`;
         }).join('');
+
+        if (invSheetPid) renderInvSheet();
+      }
+
+      // ===== v78: نافذة موديلات الصنف =====
+      let invSheetPid = null;
+
+      function invSheetEls() {
+        return {
+          sheet: document.getElementById('invSheet'),
+          backdrop: document.getElementById('invSheetBackdrop'),
+          rows: document.getElementById('invSheetRows'),
+          actions: document.getElementById('invSheetActions'),
+          title: document.getElementById('invSheetTitle'),
+          sub: document.getElementById('invSheetSub'),
+          totalQty: document.getElementById('invSheetTotalQty'),
+          note: document.getElementById('invSheetProfit')
+        };
+      }
+
+      function openInvSheet(pid) {
+        const p = state.products.find(x => x.id === pid);
+        if (!p) return;
+        invSheetPid = pid;
+        renderInvSheet();
+        const el = invSheetEls();
+        if (!el.sheet) return;
+        el.sheet.classList.add('open');
+        el.backdrop.classList.add('open');
+        el.sheet.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeInvSheet() {
+        invSheetPid = null;
+        const el = invSheetEls();
+        if (!el.sheet) return;
+        el.sheet.classList.remove('open');
+        el.backdrop.classList.remove('open');
+        el.sheet.setAttribute('aria-hidden', 'true');
+      }
+
+      function renderInvSheet() {
+        const el = invSheetEls();
+        if (!el.sheet) return;
+        const p = state.products.find(x => x.id === invSheetPid);
+        if (!p) { closeInvSheet(); return; }
+        const qty = Number(p.qty) || 0;
+        const w = Number(p.wholesale) || 0;
+        const s = Number(p.sale) || 0;
+        const profit = s - w;
+        const pct = s > 0 ? ((profit / s) * 100).toFixed(0) : '0';
+        const models = vList(p);
+        const stepper = (vid, q) => `<div class="qty-box">
+              <button type="button" data-inv-dec="${escapeHtml(p.id)}" data-inv-vid="${escapeHtml(vid)}" ${q <= 0 ? 'disabled' : ''} aria-label="تقليل">&minus;</button>
+              <span>${q}</span>
+              <button type="button" data-inv-inc="${escapeHtml(p.id)}" data-inv-vid="${escapeHtml(vid)}" aria-label="زيادة">+</button>
+            </div>`;
+
+        el.title.innerHTML = `<bdi dir="auto">${escapeHtml(p.name)}</bdi>`;
+        el.sub.innerHTML =
+          `<span style="white-space:nowrap;">` +
+          (p.code ? `كود <b>${escapeHtml(p.code)}</b> · ` : '') +
+          (models.length ? `<b>${models.length}</b> موديلات · ` : 'بدون موديلات · ') +
+          `إجمالي <b>${qty}</b> قطعة</span><br>` +
+          `<span style="white-space:nowrap;">جملة <b>${fmtMoney(w)}</b> · بيع <b>${fmtMoney(s)}</b></span>`;
+
+        const sc = el.rows.scrollTop;
+        el.rows.innerHTML = models.length
+          ? models.map(v => `<div class="inv-sheet-row"><span class="inv-sheet-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(v.name)}</bdi></span>${stepper(v.id, v.qty)}</div>`).join('')
+          : `<div class="inv-sheet-row"><span class="inv-sheet-name">الكمية في المخزن</span>${stepper('', qty)}</div>`;
+        el.rows.scrollTop = sc;
+
+        el.actions.innerHTML = `
+          <button class="btn btn-sm btn-primary" data-print-bc="${escapeHtml(p.id)}">باركود</button>
+          <button class="btn btn-sm btn-green" data-quick-sell="${escapeHtml(p.id)}" ${qty === 0 ? 'disabled style="opacity:.4;cursor:not-allowed;"' : ''}>بيع 1</button>
+          <button class="btn btn-sm btn-outline" data-restock="${escapeHtml(p.id)}">تزويد</button>
+          <button class="btn btn-sm btn-outline" data-edit-prod="${escapeHtml(p.id)}">تعديل</button>
+          <button class="btn btn-sm btn-danger" data-del-prod="${escapeHtml(p.id)}">حذف</button>`;
+
+        el.totalQty.textContent = `${qty} قطعة`;
+        el.note.textContent = `مكسب ${fmtMoney(profit)} للقطعة (${pct}%) · قيمة المتبقي بسعر الجملة ${fmtMoney(qty * w)}`;
       }
 
       function formatMonthLabelAr(monthKey) {
@@ -5257,6 +5449,23 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (!target) return;
 
         if (target.dataset.goTab) switchTab(target.dataset.goTab);
+        if ('invSheetClose' in target.dataset) closeInvSheet();
+        if (target.dataset.openItem) openInvSheet(target.dataset.openItem);
+        if (target.dataset.invInc || target.dataset.invDec) {
+          const pid = target.dataset.invInc || target.dataset.invDec;
+          const vid = target.dataset.invVid || '';
+          const p = state.products.find(x => x.id === pid);
+          if (p) {
+            const delta = target.dataset.invInc ? 1 : -1;
+            if (delta < 0 && stockOf(p, vid) <= 0) return;
+            changeStock(p, vid, delta);
+            saveState();
+            renderInventory();
+            renderDashboard();
+          }
+          return;
+        }
+        if (target.closest('#invSheet') && (target.dataset.printBc || target.dataset.quickSell || target.dataset.restock || target.dataset.editProd || target.dataset.delProd)) closeInvSheet();
         if (target.dataset.close) closeModal(target.dataset.close);
         if (target.dataset.posCat) { posCategory = target.dataset.posCat; renderPos(); }
         if (target.dataset.pay) {
@@ -5359,6 +5568,8 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       document.getElementById('discountType').addEventListener('change', renderBasket);
 
       document.getElementById('posSearch').addEventListener('input', renderPos);
+      document.getElementById('invSheetBackdrop').addEventListener('click', closeInvSheet);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && invSheetPid) closeInvSheet(); });
       document.getElementById('invSearch').addEventListener('input', renderInventory);
       document.getElementById('invCategory').addEventListener('change', renderInventory);
       document.getElementById('invStockFilter').addEventListener('change', renderInventory);

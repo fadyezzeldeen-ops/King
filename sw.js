@@ -1,4 +1,4 @@
-const CACHE_NAME = 'king-of-screens-v65-indexeddb';
+const CACHE_NAME = 'king-of-screens-v68-monthly-report';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192-clear.png', './icon-512-clear.png', './icon-maskable.png', './logo-transparent.png', './header-logo.png',
   './fb.js', './invoice.js', './invoice-bg.jpg', ...['app','firestore','auth'].map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}.js`)];
 
@@ -38,9 +38,9 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) {
-    data = { title: 'ملك الإسكرينات', body: event.data ? event.data.text() : 'لديك إشعار جديد' };
+    data = { title: 'ملك الاسكرينات', body: event.data ? event.data.text() : 'لديك إشعار جديد' };
   }
-  const title = data.title || (data.notification && data.notification.title) || 'ملك الإسكرينات';
+  const title = data.title || (data.notification && data.notification.title) || 'ملك الاسكرينات';
   const body = data.body || (data.notification && data.notification.body) || 'لديك تحديث جديد على السيستم';
   event.waitUntil(self.registration.showNotification(title, {
     body,

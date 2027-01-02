@@ -1781,12 +1781,22 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 }
 </style>
 
+<style>
+.pos-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%}
+#btnReturn{background:#fff1f1!important;border:1.5px solid #dc2626!important;color:#b91c1c!important;font-weight:800}
+@media (max-width:700px){
+  #tab-pos .card-header{flex-direction:column;align-items:stretch}
+  #tab-pos .pos-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #tab-pos .pos-actions>*{min-width:0;justify-content:center;white-space:normal}
+  #tab-pos #dayStatus{grid-column:1/-1;text-align:center}
+}
+</style>
 </head>
 <body>
   <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
     <div class="notification-gate-card">
       <div class="notification-gate-icon">🔔</div>
-      <h2 id="notificationGateTitle">فعّل إشعارات ملك الإسكرينات</h2>
+      <h2 id="notificationGateTitle">فعّل إشعارات ملك الاسكرينات</h2>
       <p id="notificationGateMessage">علشان توصلك تنبيهات البيع والمرتجعات وحركة المحل، فعّل الإشعارات.</p>
       <button id="enableNotificationsBtn" class="btn btn-primary btn-full" type="button">تفعيل الإشعارات والمتابعة</button>
       <button id="skipNotificationsBtn" class="btn btn-outline btn-full" type="button" style="margin-top:8px;background:#fff;border:1px solid #367ae2;color:#0b4fc8">متابعة من غير إشعارات</button>
@@ -1864,11 +1874,11 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">بيع سريع (بالكود أو بالضغط)</h2>
-            <div style="display:flex;gap:6px;align-items:center;">
+            <div class="pos-actions">
               <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input type="checkbox" id="chkBeep" checked /> صوت سكانر
               </label>
-              <button class="btn btn-sm btn-amber" id="btnReturn">مرتجع</button>
+              <button class="btn btn-sm" id="btnReturn">مرتجع</button>
               <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليومية</button>
               <button class="btn btn-sm btn-primary" id="btnOpenDay">بدء اليومية</button>
               <button class="btn btn-sm btn-outline" id="btnSellers">البائعين</button>
@@ -2105,6 +2115,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         </div>
 
         <div class="kpi-grid" id="salesSummaryKpis"></div>
+        <details id="monthReport" style="margin:10px 0;border:1px solid #cfdcf3;border-radius:12px;padding:10px 12px;"><summary style="cursor:pointer;font-weight:800;">التقرير الشهري</summary><div id="monthReportBody" style="font-size:13px;line-height:1.9;"></div></details>
 
         <div id="paymentBreakdownBox" class="notice" style="background:#f8fafc;border-color:var(--border);color:var(--text);"></div>
 
@@ -3216,6 +3227,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           const act = pendingUnlockAction;
           pendingUnlockAction = null;
           if (act) act();
+          if (currentPin === '1234') showToast('كلمة سر المخزن لسه 1234، غيرها من صفحة المخزن.', 'error');
         } else {
           document.getElementById('invPinError').style.display = 'block';
           document.getElementById('invPinInput').select();
@@ -3511,6 +3523,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
         document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
         renderAll();
+        if (tab === 'dashboard' || tab === 'sales') autoBackup();
         if (tab === 'pos') {
           setTimeout(() => document.getElementById('posBarcodeInput').focus(), 80);
         }
@@ -3821,7 +3834,39 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         });
       }
 
+      function backupNow() {
+        downloadFile(JSON.stringify(state), `king_of_screens_backup_${getLocalDayKey()}.json`, 'application/json');
+        try { localStorage.setItem('kos_last_backup', String(Date.now())); } catch (e) {}
+      }
+      function autoBackup() {
+        let last = 0;
+        try { last = Number(localStorage.getItem('kos_last_backup')) || 0; } catch (e) {}
+        if (Date.now() - last < 3 * 86400000 || !state.sales.length || state.isDemo) return;
+        backupNow();
+        showToast('نزلت نسخة احتياطية تلقائية.', 'success');
+      }
+      function renderMonthReport() {
+        const picked = document.getElementById('salesDateFilter').value === 'month' && document.getElementById('salesMonthPicker').value;
+        const key = picked || getMonthKey(new Date().toISOString());
+        const [y, m] = key.split('-').map(Number);
+        const prevKey = getMonthKey(new Date(y, m - 2, 15).toISOString());
+        const sum = (list, f) => list.reduce((a, x) => a + (Number(x[f]) || 0), 0);
+        const net = k => sum(filterByDate(state.sales, 'month', k), 'profit') - sum(filterByDate(state.expenses, 'month', k), 'amount');
+        const sales = filterByDate(state.sales, 'month', key);
+        const group = (field, val) => Object.entries(sales.reduce((o, x) => { const n = x[field] || 'Fady'; o[n] = (o[n] || 0) + (Number(x[val]) || 0); return o; }, {})).sort((a, b) => b[1] - a[1]);
+        const since = Date.now() - 30 * 86400000;
+        const sold = new Set(state.sales.filter(x => new Date(x.date).getTime() >= since).map(x => x.productId));
+        const dead = state.products.filter(p => Number(p.qty) > 0 && !sold.has(p.id));
+        const list = (title, rows) => `<h4 style="margin:10px 0 2px;">${title}</h4>` + (rows.length ? '<ul style="padding-inline-start:18px;">' + rows.map(r => `<li>${r}</li>`).join('') + '</ul>' : '<p>مفيش بيانات.</p>');
+        document.getElementById('monthReportBody').innerHTML =
+          `<p>شهر ${formatMonthLabelAr(key)}: المبيعات <b>${fmtMoney(sum(sales, 'total'))}</b><br>صافي الربح بعد المصروفات <b>${fmtMoney(net(key))}</b> (الشهر اللي قبله ${fmtMoney(net(prevKey))})</p>` +
+          list('أكتر 10 أصناف مبيعًا', group('name', 'qty').slice(0, 10).map(([n, q]) => `${escapeHtml(n)}: ${q} قطعة`)) +
+          list('مبيعات كل بائع', group('seller', 'total').map(([n, t]) => `${escapeHtml(n === 'صاحب المحل' ? 'Fady' : n)}: ${fmtMoney(t)}`)) +
+          list('بضاعة راكدة (ما اتباعتش من 30 يوم)', dead.slice(0, 20).map(p => `${escapeHtml(p.name)}: ${Number(p.qty)} قطعة`)) +
+          (dead.length > 20 ? `<p>وكمان ${dead.length - 20} صنف.</p>` : '');
+      }
       function renderSales() {
+        renderMonthReport();
         const cls = filterByDate(state.closings || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
         document.getElementById('closingsLog').innerHTML = '<h3 class="card-title">تقفيلات اليومية (' + cls.length + ')</h3>' +
           cls.map(c => `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;">${fmtDate(c.date)}<br>عد: ${fmtMoney(c.counted)} • فكة: ${fmtMoney(c.float)} • المفروض كاش: ${fmtMoney(c.expected)}<br>مبيعات كاش: ${fmtMoney(c.cashSales || c.expected + (c.cashExpenses || 0))} • مصروفات: ${fmtMoney(c.cashExpenses || 0)} • عدد البيعات: ${Number(c.salesCount)||0}<br><strong style="color:${c.diff < 0 ? 'var(--red)' : 'var(--green)'}">${c.diff < 0 ? 'عجز ' + fmtMoney(-c.diff) : c.diff > 0 ? 'زيادة ' + fmtMoney(c.diff) : 'مظبوط'}</strong>${(c.expensesSnapshot||[]).length ? `<details style="margin-top:6px;"><summary>تفاصيل المصروفات وقت التقفيل (${c.expensesSnapshot.length})</summary>${c.expensesSnapshot.map(e=>`<div>${escapeHtml(e.title)} — ${fmtMoney(e.amount)}</div>`).join('')}</details>` : ''}${(c.reducedSalesSnapshot||[]).length ? `<details style="margin-top:6px;color:var(--red);"><summary>مبيعات عليها خصم/تخفيض (${c.reducedSalesSnapshot.length})</summary>${c.reducedSalesSnapshot.map(x=>`<div>${escapeHtml(x.name)}: المسجل ${fmtMoney(x.listPrice||0)} / البيع ${fmtMoney(x.salePrice||0)} / خصم ${fmtMoney(x.discount||0)}</div>`).join('')}</details>` : ''}</div>`).join('');
@@ -4044,6 +4089,11 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const st = document.getElementById('dayStatus');
         st.textContent = !d ? 'اليومية لسه ما بدأتش' : d.closed ? 'اليومية اتقفلت' : 'يومية ' + new Date(d.at).toLocaleDateString('ar-EG') + ' شغالة • بداية الدرج ' + fmtMoney(d.amount);
         st.style.color = d && !d.closed ? 'var(--green)' : 'var(--amber)';
+        // زرار واحد: "بدء" قبل اليومية، وبعدها "تقفيل"
+        document.getElementById('btnOpenDay').style.display = d ? 'none' : '';
+        const close = document.getElementById('btnClose');
+        close.style.display = d ? '' : 'none';
+        close.textContent = d && d.closed ? 'اتقفلت ✓ (تقفيل تاني)' : 'تقفيل اليومية';
       }
       const sellerRow = (v) => `<input class="input" maxlength="40" placeholder="اسم البائع" value="${escapeHtml(v)}">`;
 
@@ -5181,8 +5231,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       });
 
       document.getElementById('btnExportJson').addEventListener('click', () => {
-        const d = new Date().toISOString().slice(0, 10);
-        downloadFile(JSON.stringify(state), `king_of_screens_backup_${d}.json`, 'application/json');
+        backupNow();
         showToast('تم تحميل ملف النسخة الاحتياطية.', 'success');
       });
 
@@ -5233,7 +5282,9 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       document.getElementById('btnExportSalesCsv2').addEventListener('click', exportSalesCsv);
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
-        requireInventoryAccess(() => askConfirm('تصفير البرنامج بالكامل', 'هيتم مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
+        requireInventoryAccess(() => askConfirm('تصفير البرنامج بالكامل', 'هيتم تنزيل نسخة احتياطية، وبعدها مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
+          backupNow();
+          if ((prompt('للتأكيد اكتب كلمة: مسح') || '').trim() !== 'مسح') { showToast('متمسحش حاجة.', 'error'); return; }
           state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم تصفير البرنامج.', 'success');
@@ -5326,7 +5377,10 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       document.getElementById('btnSaveDay').addEventListener('click', () => {
         const amount = parseFloat(document.getElementById('dayCash').value);
         if (!(amount >= 0)) { showToast('اكتب الفلوس اللي في الدرج (لو فاضي اكتب 0).', 'error'); return; }
-        state.dayOpen = { amount, at: new Date().toISOString(), seller: document.getElementById('saleSeller').value };
+        // لو اتباع حاجة النهارده قبل بدء اليومية، تدخل في التقفيل برضه
+        const today = new Date().toDateString();
+        const times = [...state.sales, ...state.expenses].map(x => x.date).filter(x => new Date(x).toDateString() === today);
+        state.dayOpen = { amount, at: [...times, new Date().toISOString()].sort()[0], seller: document.getElementById('saleSeller').value };
         saveState(); renderAll(); closeModal('openDayModal'); showToast('بدأت اليومية.', 'success');
       });
       document.getElementById('btnSellers').addEventListener('click', () => requireInventoryAccess(() => {

@@ -3,6 +3,7 @@
   const W = 1024, NAVY = '#09265f', BLUE = '#0d55bd', INK = '#102b60';
   const bg = new Image(); bg.src = 'invoice-bg.jpg';
   const logo = new Image(); logo.src = 'logo-transparent.png';
+  const footerArt = new Image(); footerArt.src = 'invoice-footer.png';
   const font = (s, weight = 800) => `${weight} ${s}px Cairo, "Noto Sans Arabic", Tahoma, sans-serif`;
   const money = n => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US')} ج.م`;
   // Choose the paragraph direction from its first strong character. This keeps
@@ -86,24 +87,21 @@
   }
   window.drawInvoice = async (items) => {
     if (!Array.isArray(items) || !items.length) throw new Error('No invoice items');
-    await Promise.all([bg.decode(), logo.decode(), document.fonts.ready]);
+    await Promise.all([bg.decode(), logo.decode(), footerArt.decode(), document.fonts.ready]);
     const first = items[0], date = new Date(first.date || Date.now());
-    const tableY = 752, tableHeadH = 82;
+    const tableY = 726, tableHeadH = 82;
     const cMeasure = document.createElement('canvas').getContext('2d');
     const itemRows = items.map((it) => {
       const name = String(it.name || 'صنف');
       const lines = wrapText(cMeasure, name, 250, 23);
-      const rowH = Math.max(76, lines.length * 29 + 18);
+      const rowH = Math.max(120, lines.length * 29 + 18);
       return { it, lines, rowH };
     });
-    const totalsY = tableY + tableHeadH + itemRows.reduce((sum, row) => sum + row.rowH, 0) + 38;
-    // Keep ordinary invoices at the original 1024×1536 poster proportions.
-    // Extend only when the actual footer content needs more room; the old
-    // fixed +800 padding made every short invoice unnecessarily tall.
+    const totalsY = tableY + tableHeadH + itemRows.reduce((sum, row) => sum + row.rowH, 0) + 28;
     const hasDiscountForHeight = items.reduce((sum, it) => sum + (Number(it.discount) || 0), 0) > 0.009;
-    const totalPlaqueYForHeight = totalsY + (hasDiscountForHeight ? 166 : 34);
-    const footerBottomForHeight = totalPlaqueYForHeight + 125 + 142;
-    const H = Math.max(1536, footerBottomForHeight + 170);
+    const totalPlaqueYForHeight = totalsY + (hasDiscountForHeight ? 166 : 0);
+    // Keep normal invoices at 1024×1536; extend only when real content needs it.
+    const H = Math.max(1536, totalPlaqueYForHeight + 484);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     // Keep the original top and bottom artwork intact. For longer invoices,
@@ -124,7 +122,7 @@
       c.drawImage(bg, 942, 320, 82, 896, 942, 320, 82, middleH);
       c.drawImage(bg, 0, 1216, W, 320, 0, H - 320, W, 320);
     }
-    c.drawImage(logo, 330, 22, 364, 364);
+    c.drawImage(logo, 267, 0, 490, 410);
 
     // Show the complete stored identifier (minus the decorative INV- prefix),
     // rather than only its 8-character random suffix.
@@ -136,7 +134,7 @@
 
     // Seller and name share one centered field; owner name is highlighted in gold.
     const seller = (!first.seller || first.seller === 'صاحب المحل') ? 'Fady' : String(first.seller);
-    const pillX = 250, pillY = 492, pillW = 524, pillH = 66;
+    const pillX = 250, pillY = 470, pillW = 524, pillH = 66;
     const pg = c.createLinearGradient(0, pillY, 0, pillY + pillH);
     pg.addColorStop(0, '#104b9e'); pg.addColorStop(1, '#071d50');
     rounded(c, pillX, pillY, pillW, pillH, 32, pg, '#b8d2ff', 3);
@@ -151,16 +149,16 @@
 
     const dateText = date.toLocaleDateString('en-GB');
     const timeText = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const infoY = 580, infoH = 92;
-    rounded(c, 52, infoY, 424, infoH, 28, 'rgba(238,245,255,.96)', '#a8c4f2', 3);
-    rounded(c, 548, infoY, 424, infoH, 28, 'rgba(238,245,255,.96)', '#a8c4f2', 3);
-    txt(c, 'التاريخ', 760, infoY + 29, 25, NAVY);
-    txt(c, dateText, 760, infoY + 65, 31, INK);
-    txt(c, 'الوقت', 264, infoY + 29, 25, NAVY);
-    txt(c, timeText, 264, infoY + 65, 31, INK);
+    const infoY = 548, infoH = 102;
+    rounded(c, 50, infoY, 430, infoH, 28, 'rgba(238,245,255,.96)', '#a8c4f2', 3);
+    rounded(c, 544, infoY, 430, infoH, 28, 'rgba(238,245,255,.96)', '#a8c4f2', 3);
+    txt(c, 'التاريخ', 760, infoY + 32, 27, NAVY);
+    txt(c, dateText, 760, infoY + 73, 33, INK);
+    txt(c, 'الوقت', 264, infoY + 32, 27, NAVY);
+    txt(c, timeText, 264, infoY + 73, 33, INK);
     const payment = first.payment || 'كاش';
-    rounded(c, 360, 680, 304, 48, 24, 'rgba(255,255,255,.92)', '#c4d5f2', 2);
-    txt(c, `طريقة الدفع: ${payment}`, 512, 704, 23, NAVY);
+    rounded(c, 344, 657, 336, 56, 28, 'rgba(255,255,255,.92)', '#8eafe5', 3);
+    txt(c, `طريقة الدفع: ${payment}`, 512, 685, 25, NAVY);
 
     // RTL invoice table
     const x = 38, w = 948, cols = [x + w - 290, x + w - 470, x + w - 690, x + 105];
@@ -205,38 +203,19 @@
       txt(c, `- ${money(discount)}`, 240, totalsY + 105, 31, '#147a46');
       totalPlaqueY = totalsY + 166;
     } else {
-      totalPlaqueY = totalsY + 34;
+      totalPlaqueY = totalsY;
     }
-    plaque(c, 42, totalPlaqueY, 940, 126, `الإجمالي المطلوب     ${money(total)}`, 46);
+    const totalGrad = c.createLinearGradient(0, totalPlaqueY, 0, totalPlaqueY + 120);
+    totalGrad.addColorStop(0, '#1264d4'); totalGrad.addColorStop(.48, '#07377f'); totalGrad.addColorStop(1, '#061a4a');
+    rounded(c, 42, totalPlaqueY, 940, 120, 28, totalGrad, '#b7d4ff', 4);
+    c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(474, totalPlaqueY + 20, 3, 80);
+    txt(c, 'الإجمالي المطلوب', 735, totalPlaqueY + 60, 46, '#fff');
+    txt(c, money(total), 260, totalPlaqueY + 60, 46, '#fff');
 
-    // Refined branded footer: a restrained shop signature and WhatsApp contact.
-    // No warranty, policy, or thank-you copy is printed on the invoice.
-    const footerY = totalPlaqueY + 125;
-    c.save();
-    c.strokeStyle = '#174b91';
-    c.lineWidth = 3;
-    c.beginPath(); c.moveTo(512, footerY - 10); c.lineTo(512, footerY + 142); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = '#123f83'; c.font = `italic 800 43px Cairo, "Noto Sans Arabic", Tahoma, sans-serif`;
-    c.direction = 'rtl';
-    c.fillText('ملك الاسكرينات', 270, footerY + 45, 410);
-    c.fillStyle = '#174b91'; c.font = `800 20px Arial, sans-serif`; c.direction = 'ltr';
-    c.fillText('KING OF SCREEN', 270, footerY + 91, 300);
-    c.strokeStyle = '#174b91'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(95, footerY + 119); c.lineTo(445, footerY + 119); c.stroke();
-
-    // WhatsApp-style contact mark drawn with canvas primitives (no external asset dependency).
-    c.beginPath(); c.arc(578, footerY + 48, 31, 0, Math.PI * 2);
-    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#174b91'; c.stroke();
-    c.fillStyle = '#174b91'; c.font = `800 34px Arial, sans-serif`; c.direction = 'ltr';
-    c.fillText('☎', 578, footerY + 50);
-    c.fillStyle = '#102b60'; c.font = `800 39px Arial, sans-serif`; c.direction = 'ltr';
-    c.fillText('01096613570', 785, footerY + 47, 365);
-    c.fillStyle = '#174b91'; c.font = font(23); c.direction = 'rtl';
-    c.fillText('للتواصل والاستفسار', 785, footerY + 104, 360);
-    c.strokeStyle = '#174b91'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(570, footerY + 135); c.lineTo(945, footerY + 135); c.stroke();
-    c.restore();
+    // Exact footer artwork sampled from the approved reference invoice.
+    // It stays crisp and consistent on every generated invoice.
+    const footerY = totalPlaqueY + 168;
+    c.drawImage(footerArt, 72, footerY - 36, 908, 232);
     return cv;
   };
 })();

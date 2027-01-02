@@ -280,14 +280,16 @@
     const hasDiscount = discount > 0.009;
     let totalPlaqueY;
     if (hasDiscount) {
+      // خانة واحدة بعمودين: العناوين على اليمين والأرقام جنبها على الشمال،
+      // من غير المستطيل الفاضي اللي كان في النص.
       rounded(c, 42, totalsY, 940, 142, 24, 'rgba(240,246,255,.97)', '#b5cdf2', 3);
-      c.fillStyle = 'rgba(207,224,250,.65)';
-      c.beginPath(); c.roundRect(46, totalsY + 4, 390, 134, 20); c.fill();
-      txt(c, 'الإجمالي قبل الخصم', 948, totalsY + 43, 29, NAVY, 'right');
+      c.fillStyle = '#b5cdf2';
+      c.fillRect(524, totalsY + 14, 2, 114);
+      txt(c, 'الإجمالي قبل الخصم', 930, totalsY + 44, 29, NAVY, 'right');
       const subtotalText = money(subtotal), discountText = `- ${money(discount)}`;
-      txt(c, subtotalText, 240, totalsY + 43, fitText(c, subtotalText, 370, 31, 20), INK);
-      txt(c, 'الخصم', 948, totalsY + 105, 29, '#147a46', 'right');
-      txt(c, discountText, 240, totalsY + 105, fitText(c, discountText, 370, 31, 20), '#147a46');
+      txt(c, subtotalText, 486, totalsY + 44, fitText(c, subtotalText, 380, 31, 20), INK, 'right');
+      txt(c, 'الخصم', 930, totalsY + 106, 29, '#147a46', 'right');
+      txt(c, discountText, 486, totalsY + 106, fitText(c, discountText, 380, 31, 20), '#147a46', 'right');
       totalPlaqueY = totalsY + 166;
     } else {
       totalPlaqueY = totalsY;

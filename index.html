@@ -2212,6 +2212,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
           <label style="display:block;font-size:12px;font-weight:800;margin:8px 0;">البائع<select id="saleSeller" class="select" style="width:100%;"></select></label>
           <button class="btn btn-green btn-full" id="btnConfirmSale">تأكيد البيع وخصم من المخزن</button>
+          <button class="btn btn-outline btn-full" id="btnCollect" style="margin-top:8px;">تحصيل من زبون (آجل)</button>
         </div>
       </div>
     </section>
@@ -3044,6 +3045,34 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       <div class="inv-sheet-total"><span>إجمالي الكمية</span><b id="invSheetTotalQty">0 قطعة</b></div>
       <div class="inv-sheet-note" id="invSheetProfit"></div>
       <button type="button" class="btn btn-primary btn-full" data-inv-sheet-close>تم</button>
+    </div>
+  </div>
+
+  <!-- v85: تحصيل من زبون بدون فتح صفحة الآجل -->
+  <div class="modal-backdrop" id="collectModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h3>تحصيل من زبون</h3>
+        <button class="modal-close" data-close="collectModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="collectSearch">اسم الزبون أو الموبايل</label>
+          <input type="search" id="collectSearch" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اكتب حرفين من الاسم أو رقم الموبايل..." autocomplete="off" />
+        </div>
+        <div id="collectResults" style="max-height:34vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;"></div>
+        <div id="collectForm" style="display:none;margin-top:10px;">
+          <p id="collectInfo" style="font-size:13px;color:#0f2548;margin-bottom:8px;line-height:1.9;"></p>
+          <div class="form-group"><label for="collectAmount">المبلغ *</label><input type="number" id="collectAmount" class="input" min="0" step="0.5" placeholder="0" /></div>
+          <div class="form-group"><label for="collectMethod">طريقة الدفع</label><select id="collectMethod" class="select"><option>كاش</option><option>فودافون كاش</option><option>إنستاباي</option><option>فيزا</option></select></div>
+          <div class="form-group"><label for="collectNote">ملاحظة</label><input id="collectNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" /></div>
+        </div>
+        <div id="collectError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="collectModal">إلغاء</button>
+        <button class="btn btn-green" id="btnSaveCollect" disabled style="opacity:.5;">تسجيل التحصيل</button>
+      </div>
     </div>
   </div>
 
@@ -4928,6 +4957,82 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         renderAll();
         closeModal('purchaseModal');
         showToast(`تم تسجيل فاتورة شراء بـ ${fmtMoney(total)} وتزويد المخزن.`, 'success');
+      }
+
+      // ===== v85: تحصيل من زبون من شاشة البيع (شغال في وضع البائع من غير فتح صفحة الآجل) =====
+      let collectCustomerId = '';
+
+      function openCollectModal() {
+        collectCustomerId = '';
+        document.getElementById('collectSearch').value = '';
+        document.getElementById('collectForm').style.display = 'none';
+        document.getElementById('collectError').style.display = 'none';
+        const btn = document.getElementById('btnSaveCollect');
+        btn.disabled = true; btn.style.opacity = '.5';
+        renderCollectResults();
+        openModal('collectModal');
+        setTimeout(() => document.getElementById('collectSearch').focus(), 100);
+      }
+
+      function renderCollectResults() {
+        const box = document.getElementById('collectResults');
+        const q = (document.getElementById('collectSearch').value || '').trim().toLowerCase();
+        const list = customersList().filter(c => !q || String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').includes(q));
+        const withDebt = list.filter(c => customerBalance(c.id) > 0);
+        if (!list.length) { box.innerHTML = '<div class="empty-state">مفيش زبون بالاسم أو الرقم ده.</div>'; return; }
+        box.innerHTML = (withDebt.length ? withDebt : list).slice(0, 30).map(c => {
+          const bal = customerBalance(c.id);
+          return `<button type="button" class="inv-row" data-collect-pick="${escapeHtml(c.id)}" style="min-height:46px;">
+            <span class="inv-main">
+              <span class="inv-name bidi-text" dir="auto" style="font-size:12.5px;"><bdi dir="auto">${escapeHtml(c.name)}</bdi></span>
+              <span class="inv-meta"><span class="inv-num" style="direction:ltr;unicode-bidi:isolate;">${escapeHtml(c.phone || 'بدون رقم')}</span></span>
+            </span>
+            <span class="inv-side"><span class="inv-qty badge ${bal > 0 ? 'badge-red' : 'badge-green'}">${bal > 0 ? fmtMoney(bal) : 'مسدد'}</span></span>
+          </button>`;
+        }).join('');
+      }
+
+      function pickCollectCustomer(id) {
+        const c = customerById(id);
+        if (!c) return;
+        const bal = customerBalance(c.id);
+        collectCustomerId = id;
+        const form = document.getElementById('collectForm');
+        form.style.display = 'block';
+        document.getElementById('collectInfo').innerHTML = `<bdi dir="auto">${escapeHtml(c.name)}</bdi> — عليه <b>${fmtMoney(bal)}</b>`;
+        document.getElementById('collectAmount').value = bal > 0 ? String(bal) : '';
+        document.getElementById('collectMethod').value = 'كاش';
+        document.getElementById('collectNote').value = '';
+        const btn = document.getElementById('btnSaveCollect');
+        btn.disabled = !(bal > 0); btn.style.opacity = bal > 0 ? '1' : '.5';
+        document.getElementById('collectError').style.display = 'none';
+        renderCollectResults();
+        setTimeout(() => document.getElementById('collectAmount').select(), 80);
+      }
+
+      function saveCollect() {
+        const c = customerById(collectCustomerId);
+        const errEl = document.getElementById('collectError');
+        const amount = parseFloat(document.getElementById('collectAmount').value);
+        if (!c) { errEl.textContent = 'اختار الزبون الأول.'; errEl.style.display = 'block'; return; }
+        const bal = customerBalance(c.id);
+        if (!(amount > 0)) { errEl.textContent = 'اكتب مبلغ أكبر من صفر.'; errEl.style.display = 'block'; return; }
+        if (amount > bal + 0.009) { errEl.textContent = `المبلغ أكبر من اللي عليه (${fmtMoney(bal)}). اكتب ${fmtMoney(bal)} أو أقل.`; errEl.style.display = 'block'; return; }
+        const rec = {
+          id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          customerId: c.id, customerName: c.name,
+          amount: Math.round(amount * 100) / 100,
+          method: document.getElementById('collectMethod').value,
+          note: document.getElementById('collectNote').value.trim(),
+          seller: document.getElementById('saleSeller').value,
+          date: new Date().toISOString()
+        };
+        state.payments = (state.payments || []).concat([rec]);
+        saveState();
+        renderAll();
+        closeModal('collectModal');
+        pushAppNotification('payment', 'سداد آجل', `${c.name} دفع ${fmtMoney(rec.amount)}`, 'event_payment_' + rec.id);
+        showToast(`تم تحصيل ${fmtMoney(rec.amount)} من ${c.name}.`, 'success');
       }
 
       function renderCredit() {
@@ -6957,6 +7062,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (target.dataset.goTab) switchTab(target.dataset.goTab);
         if ('invSheetClose' in target.dataset) closeInvSheet();
         if ('creditClose' in target.dataset) closeCreditSheet();
+        if (target.dataset.collectPick) pickCollectCustomer(target.dataset.collectPick);
         if (target.dataset.creditOpen) openCreditSheet(target.dataset.creditOpen);
         if (target.dataset.supOpen) openSupplierPayModal(target.dataset.supOpen);
         if (target.dataset.creditPay) openPaymentModal(target.dataset.creditPay);
@@ -7394,6 +7500,9 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         refundSale(id, q, note);
       });
 
+      document.getElementById('btnCollect').addEventListener('click', openCollectModal);
+      document.getElementById('collectSearch').addEventListener('input', renderCollectResults);
+      document.getElementById('btnSaveCollect').addEventListener('click', saveCollect);
       document.getElementById('btnReportImage').addEventListener('click', () => shareReport('today'));
       document.getElementById('btnReportImageMonth').addEventListener('click', () => shareReport('month'));
       document.getElementById('btnSaveSellerPin').addEventListener('click', () => {

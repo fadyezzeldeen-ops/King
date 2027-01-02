@@ -8,6 +8,8 @@ const snapshot = (s) => ({ exists: s.exists(), data: () => s.data(), metadata: s
 const docRef = (ref) => ({
   ref,
   get firestore() { return store; },
+  get: (opts) => F.getDoc(ref, opts).then(snapshot),
+  set: (data, opts) => F.setDoc(ref, data, opts || {}),
   collection: (name) => colRef(F.collection(ref, name)),
   onSnapshot: (opts, next, error) => F.onSnapshot(ref, opts, (s) => next(snapshot(s)), error)
 });
@@ -46,6 +48,7 @@ window.firebase = {
     FieldValue: { increment: F.increment, delete: F.deleteField, arrayUnion: F.arrayUnion, arrayRemove: F.arrayRemove }
   }),
   auth: () => ({
+    get currentUser() { return auth && auth.currentUser ? { email: auth.currentUser.email, uid: auth.currentUser.uid } : null; },
     onAuthStateChanged: (cb) => onAuthStateChanged(auth, cb),
     signInWithEmailAndPassword: (email, pass) => signInWithEmailAndPassword(auth, email, pass)
   })

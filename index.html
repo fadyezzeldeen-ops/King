@@ -2022,7 +2022,11 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 }
 .inv-sheet-note{ font-size:10.5px; color:var(--muted); font-weight:700; padding:0 2px 8px; }
 @media (min-width:760px){
-  .inv-row{ min-height:58px; padding:9px 12px; }
+  /* الكمبيوتر: القايمة مش بتتمدد على الشاشة كلها، والكمية والاسم قريبين من بعض */
+  .inv-list{ max-width:1040px; margin-inline:auto; }
+  .inv-row{ position:relative; min-height:58px; padding:10px 14px; padding-inline-start:44px; gap:12px; }
+  .inv-side{ order:-1; margin-inline-end:14px; }
+  .inv-chevron{ position:absolute; inset-inline-start:14px; top:50%; transform:translateY(-50%); }
   .inv-name{ font-size:14px; }
   .inv-meta{ font-size:11.5px; }
   .inv-meta-2{ font-size:11px; }
@@ -2050,7 +2054,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         </div>
         <div>
           <h1 id="headerShopTitle">ملك <span>الاسكرينات</span></h1>
-          <p><span class="offline-dot" id="syncDot" style="background:#0b4fc8;"></span> <span id="syncStatusText">جاري الاتصال بالمزامنة...</span></p>
+          <p><span class="offline-dot" id="syncDot" style="background:#0b4fc8;"></span> <span id="syncStatusText">جاري الاتصال بالمزامنة...</span> <span id="roleBadge" class="badge badge-amber" hidden style="margin-inline-start:6px;">وضع البائع</span></p>
         </div>
       </div>
 
@@ -2072,6 +2076,8 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         <button class="tab-btn" data-tab="shortages">النواقص</button>
         <button class="tab-btn" data-tab="inventory">المخزن والباركود 🔒</button>
         <button class="tab-btn" data-tab="sales">المبيعات والتقفيل 🔒</button>
+        <button class="tab-btn" data-tab="credit">الآجل 🔒</button>
+        <button class="tab-btn" data-tab="suppliers">الموردين 🔒</button>
         <button class="tab-btn" data-tab="expenses">المصروفات</button>
         <button class="tab-btn" data-tab="backup">نسخ ومزامنة 🔒</button>
       </nav>
@@ -2173,6 +2179,14 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
                 <button class="pay-btn" data-pay="فيزا">فيزا</button>
                 <button class="pay-btn" data-pay="فودافون كاش">فودافون كاش</button>
                 <button class="pay-btn" data-pay="إنستاباي">إنستاباي</button>
+                <button class="pay-btn" data-pay="آجل">آجل</button>
+              </div>
+              <div id="saleCustomerBox" style="display:none;margin-top:8px;">
+                <div style="font-size:12px;font-weight:800;color:#0f2548;margin-bottom:4px;">الزبون (بيع بالآجل)</div>
+                <div style="display:flex;gap:6px;">
+                  <select id="saleCustomer" class="select" style="flex:1;"></select>
+                  <button type="button" class="btn btn-sm btn-outline" id="btnQuickAddCustomer">+ جديد</button>
+                </div>
               </div>
             </div>
           </div>
@@ -2212,6 +2226,8 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
             <button class="btn btn-danger" id="btnLockInventory">قفل المخزن 🔒</button>
             <button class="btn btn-amber" id="btnOpenCustomSticker">استيكر حر</button>
             <button class="btn btn-outline" id="btnPrintAllBarcodes">طباعة باركود جماعي</button>
+            <button class="btn btn-outline" id="btnStocktake">جرد</button>
+            <button class="btn btn-outline" id="btnBulkEdit">تعديل جماعي</button>
             <button class="btn btn-primary" id="btnAddProduct">+ إضافة صنف جديد</button>
           </div>
         </div>
@@ -2229,6 +2245,42 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
         <div class="inv-hint"><span>دوس على الصنف تشوف موديلاته وتعدّل الكميات</span><b id="invCount">0 صنف</b></div>
         <div class="inv-list" id="invList"></div>
+      </div>
+    </section>
+
+    <!-- SUPPLIERS: الموردين وفواتير الشراء -->
+    <section id="tab-suppliers" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">الموردين والمشتريات</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-outline" id="btnAddSupplier">+ مورد جديد</button>
+            <button class="btn btn-primary" id="btnAddPurchase">+ فاتورة شراء</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="supplierKpis"></div>
+        <div class="inv-hint"><span>دوس على المورد تسجّل له دفعة</span><b id="supplierCount">0 مورد</b></div>
+        <div class="inv-list" id="supplierList"></div>
+        <h3 class="card-title" style="margin:18px 0 8px;">آخر فواتير الشراء</h3>
+        <div class="inv-list" id="purchaseList"></div>
+      </div>
+    </section>
+
+    <!-- CREDIT: الآجل -->
+    <section id="tab-credit" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">الآجل — الزباين والرصيد</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="btnAddCustomer">+ زبون جديد</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="creditKpis"></div>
+        <div class="toolbar">
+          <input type="text" id="creditSearch" class="input search-input" placeholder="ابحث بالاسم أو الموبايل..." />
+        </div>
+        <div class="inv-hint"><span>دوس على الزبون تشوف فواتيره ومدفوعاته</span><b id="creditCount">0 زبون</b></div>
+        <div class="inv-list" id="creditList"></div>
       </div>
     </section>
 
@@ -2343,6 +2395,10 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           </div>
         </div>
 
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="btn btn-primary" id="btnReportImage">صورة تقرير اليوم</button>
+          <button class="btn btn-outline" id="btnReportImageMonth">صورة تقرير الشهر</button>
+        </div>
         <div class="kpi-grid" id="salesSummaryKpis"></div>
         <details id="monthReport" style="margin:10px 0;border:1px solid #cfdcf3;border-radius:12px;padding:10px 12px;"><summary style="cursor:pointer;font-weight:800;">التقرير الشهري</summary><div id="monthReportBody" style="font-size:13px;line-height:1.9;"></div></details>
 
@@ -2458,6 +2514,24 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           </div>
 
           <div class="backup-box">
+            <h4>وضع البائع</h4>
+            <p>لو حد بيساعدك في المحل: تحددله باسورد، ويدخل بيه كبائع. البائع يبيع ويعمل مرتجع بس، ومايشوفش الأرباح ولا يغيّر أسعار ولا يمسح حاجة.</p>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <input type="password" id="sellerPinInput" class="input" placeholder="باسورد البائع (4 خانات)" style="flex:1;min-width:150px;" autocomplete="off" />
+              <button class="btn btn-sm btn-outline" id="btnSaveSellerPin">حفظ</button>
+              <button class="btn btn-sm btn-danger" id="btnClearSellerPin">إلغاء</button>
+            </div>
+            <p id="sellerPinState" style="font-size:11.5px;color:var(--muted);margin-top:6px;"></p>
+          </div>
+
+          <div class="backup-box">
+            <h4>فحص المزامنة</h4>
+            <p>بيقولك المزامنة شغالة على حسابك ولا لأ، وسبب المشكلة بالظبط لو فيه مشكلة.</p>
+            <div id="syncDiagResult" style="font-size:12px;line-height:1.9;color:var(--text);margin-bottom:8px;"></div>
+            <button class="btn btn-sm btn-outline" id="btnCheckSync">افحص المزامنة دلوقتي</button>
+          </div>
+
+          <div class="backup-box">
             <h4>تصدير إكسيل (CSV)</h4>
             <p>افتح بيانات المخزن أو المبيعات بالعربي مباشرة في Excel.</p>
             <div style="display:flex;gap:6px;">
@@ -2494,6 +2568,21 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
   </main>
   <button id="goBill" class="btn btn-green"></button>
+
+  <!-- v79: مراجعة الاسترجاع قبل التنفيذ -->
+  <div class="modal-backdrop" id="importPreviewModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>مراجعة الاسترجاع</h3>
+        <button class="modal-close" data-close="importPreviewModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body" id="importPreviewBody" style="max-height:62vh;overflow-y:auto;"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="importPreviewModal">إلغاء</button>
+        <button class="btn btn-danger" id="btnConfirmImport">استرجاع واستبدال</button>
+      </div>
+    </div>
+  </div>
 
   <!-- PRODUCT MODAL -->
   <div class="modal-backdrop" id="productModal">
@@ -2958,6 +3047,262 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
     </div>
   </div>
 
+  <!-- v84: اختيار الدور -->
+  <div class="modal-backdrop" id="roleGateModal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header"><h3>مين اللي داخل؟</h3></div>
+      <div class="modal-body" id="roleGateBody"></div>
+    </div>
+  </div>
+
+  <!-- v83: كمية المرتجع -->
+  <div class="modal-backdrop" id="returnQtyModal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header"><h3>مرتجع</h3><button class="modal-close" data-close="returnQtyModal" aria-label="إغلاق">&times;</button></div>
+      <div class="modal-body">
+        <p id="retQtyInfo" style="font-size:13px;line-height:1.9;color:#0f2548;margin-bottom:10px;"></p>
+        <div class="form-group"><label for="retQtyInput">الكمية اللي راجعة *</label><input type="number" id="retQtyInput" class="input" min="1" step="1" /></div>
+        <div class="form-group"><label for="retNote">ملاحظة</label><input id="retNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" /></div>
+        <p style="font-size:11.5px;color:var(--muted);line-height:1.8;">الكمية ترجع للمخزن، والمبلغ بيتخصم من الفاتورة (ولو الفاتورة آجل بينزل من رصيد الزبون).</p>
+        <div id="retError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="returnQtyModal">إلغاء</button>
+        <button class="btn btn-danger" id="btnConfirmReturnQty">تنفيذ المرتجع</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v83: الجرد -->
+  <div class="modal-backdrop" id="stocktakeModal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header"><h3>الجرد</h3><button class="modal-close" data-close="stocktakeModal" aria-label="إغلاق">&times;</button></div>
+      <div class="modal-body">
+        <div class="toolbar" style="margin-bottom:8px;gap:6px;">
+          <select id="stkCat" class="select"></select>
+        </div>
+        <p style="font-size:11.5px;color:var(--muted);line-height:1.8;margin:0 0 8px;">اكتب الكمية اللي عدّيتها فعلاً جنب الصنف. اللي تسيبه فاضي مش هيتغير. الرقم الرمادي هو اللي في البرنامج.</p>
+        <div id="stkList" style="max-height:38vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px;"></div>
+        <div class="form-group" style="margin-top:10px;"><label for="stkReason">سبب الفرق</label>
+          <select id="stkReason" class="select">
+            <option>فقد / مش موجود</option>
+            <option>تلف</option>
+            <option>غلطة عد</option>
+            <option>مرتجع مش مسجل</option>
+            <option>أخرى</option>
+          </select>
+        </div>
+        <div class="form-group"><label for="stkNote">ملاحظة</label><input id="stkNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="stocktakeModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnSaveStocktake">حفظ الجرد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v82: مورد جديد -->
+  <div class="modal-backdrop" id="supplierModal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 id="supplierModalTitle">مورد جديد</h3>
+        <button class="modal-close" data-close="supplierModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="supId" />
+        <div class="form-group"><label for="supName">اسم المورد *</label><input id="supName" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="مثال: شركة النور للاكسسوار" /></div>
+        <div class="form-group"><label for="supPhone">الموبايل</label><input id="supPhone" type="tel" class="input" inputmode="tel" placeholder="01xxxxxxxxx" /></div>
+        <div class="form-group"><label for="supNote">ملاحظة</label><input id="supNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" /></div>
+        <div id="supError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="supplierModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnSaveSupplier">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v82: دفعة لمورد -->
+  <div class="modal-backdrop" id="supplierPayModal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header"><h3>دفعة لمورد</h3><button class="modal-close" data-close="supplierPayModal" aria-label="إغلاق">&times;</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="supPayId" />
+        <p id="supPayInfo" style="font-size:13px;color:#0f2548;margin-bottom:10px;line-height:1.9;"></p>
+        <div class="form-group"><label for="supPayAmount">المبلغ *</label><input type="number" id="supPayAmount" class="input" min="0" step="0.5" placeholder="0" /></div>
+        <div class="form-group"><label for="supPayMethod">طريقة الدفع</label><select id="supPayMethod" class="select"><option>كاش</option><option>فودافون كاش</option><option>إنستاباي</option><option>فيزا</option></select></div>
+        <div class="form-group"><label for="supPayNote">ملاحظة</label><input id="supPayNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" /></div>
+        <div id="supPayError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="supplierPayModal">إلغاء</button>
+        <button class="btn btn-green" id="btnSaveSupplierPay">تسجيل الدفعة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v82: فاتورة شراء -->
+  <div class="modal-backdrop" id="purchaseModal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header"><h3>فاتورة شراء</h3><button class="modal-close" data-close="purchaseModal" aria-label="إغلاق">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label for="purSupplier">المورد *</label>
+          <div style="display:flex;gap:6px;">
+            <select id="purSupplier" class="select" style="flex:1;"></select>
+            <button type="button" class="btn btn-sm btn-outline" id="btnQuickAddSupplier">+ جديد</button>
+          </div>
+        </div>
+        <div class="form-group"><label for="purDate">التاريخ</label><input type="date" id="purDate" class="input" /></div>
+        <div style="font-size:12px;font-weight:800;color:#0f2548;margin:10px 0 6px;">الأصناف</div>
+        <div id="purLines" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <button type="button" class="btn btn-sm btn-outline" id="btnAddPurLine" style="margin-top:6px;">+ سطر</button>
+        <div style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:#f8fafc;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;"><span>إجمالي الفاتورة</span><b id="purTotal">0 ج.م</b></div>
+          <div style="display:flex;gap:6px;margin-top:8px;align-items:flex-end;">
+            <div class="form-group" style="flex:1;"><label for="purPaid">المدفوع دلوقتي</label><input type="number" id="purPaid" class="input" min="0" step="0.5" placeholder="0" /></div>
+            <button type="button" class="btn btn-sm btn-outline" id="btnPurPaidAll" style="margin-bottom:2px;">دفع الكل</button>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">الباقي بيتسجل مستحق على المورد، وتقدر تسدده بعدين من تاب الموردين.</div>
+        </div>
+        <div class="form-group" style="margin-top:8px;"><label for="purMethod">طريقة دفع المدفوع</label><select id="purMethod" class="select"><option>كاش</option><option>فودافون كاش</option><option>إنستاباي</option><option>فيزا</option></select></div>
+        <div class="form-group"><label for="purNote">ملاحظة</label><input id="purNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" /></div>
+        <div id="purError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="purchaseModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnSavePurchase">حفظ الفاتورة وتزويد المخزن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v81: تعديل جماعي لأسعار أو كميات مجموعة أصناف -->
+  <div class="modal-backdrop" id="bulkModal">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header">
+        <h3>تعديل جماعي</h3>
+        <button class="modal-close" data-close="bulkModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="toolbar" style="margin-bottom:8px;gap:6px;">
+          <select id="bulkCat" class="select"></select>
+          <button type="button" class="btn btn-sm btn-outline" id="btnBulkAll">تحديد الكل</button>
+          <button type="button" class="btn btn-sm btn-outline" id="btnBulkNone">إلغاء التحديد</button>
+        </div>
+        <div id="bulkList" style="max-height:34vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;border:1px solid var(--border);border-radius:10px;padding:6px;"></div>
+        <div style="margin-top:10px;display:grid;gap:8px;">
+          <div class="form-group">
+            <label>سعر البيع</label>
+            <div style="display:flex;gap:6px;">
+              <select id="bulkSaleMode" class="select" style="flex:1;"><option value="delta">زوّد / قلل بقيمة</option><option value="set">حدد سعر جديد</option></select>
+              <input id="bulkSaleVal" type="number" class="input" step="0.5" placeholder="فاضي = بدون تغيير" style="flex:1;" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>سعر الجملة</label>
+            <div style="display:flex;gap:6px;">
+              <select id="bulkCostMode" class="select" style="flex:1;"><option value="delta">زوّد / قلل بقيمة</option><option value="set">حدد سعر جديد</option></select>
+              <input id="bulkCostVal" type="number" class="input" step="0.5" placeholder="فاضي = بدون تغيير" style="flex:1;" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>الكمية</label>
+            <div style="display:flex;gap:6px;">
+              <select id="bulkQtyMode" class="select" style="flex:1;"><option value="delta">زوّد / قلل</option><option value="set">حدد كمية جديدة</option></select>
+              <input id="bulkQtyVal" type="number" class="input" step="1" placeholder="فاضي = بدون تغيير" style="flex:1;" />
+            </div>
+          </div>
+          <p style="font-size:11.5px;color:var(--muted);line-height:1.8;margin:0;">أي خانة تسيبها فاضية مش هتتغير. للأصناف اللي ليها موديلات، تعديل الكمية بيتحسب على أول موديل والصنف بيتظبط لوحده.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="bulkModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnApplyBulk">تطبيق على المحدد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v80: نافذة الزبون (الآجل) -->
+  <div class="inv-sheet-backdrop" id="creditSheetBackdrop"></div>
+  <div class="inv-sheet" id="creditSheet" role="dialog" aria-modal="true" aria-labelledby="creditSheetTitle" aria-hidden="true">
+    <div class="inv-sheet-handle" aria-hidden="true"></div>
+    <div class="inv-sheet-head">
+      <div class="inv-sheet-headtext">
+        <div class="inv-sheet-title bidi-text" id="creditSheetTitle" dir="auto"></div>
+        <div class="inv-sheet-sub" id="creditSheetSub"></div>
+      </div>
+      <button type="button" class="inv-sheet-x" data-credit-close aria-label="إغلاق">&times;</button>
+    </div>
+    <div class="inv-sheet-rows" id="creditSheetRows"></div>
+    <div class="inv-sheet-actions" id="creditSheetActions"></div>
+    <div class="inv-sheet-foot">
+      <div class="inv-sheet-total"><span>الرصيد المتبقي على الزبون</span><b id="creditSheetBalance">0 ج.م</b></div>
+      <button type="button" class="btn btn-primary btn-full" data-credit-close>تم</button>
+    </div>
+  </div>
+
+  <!-- v80: زبون جديد / تعديل -->
+  <div class="modal-backdrop" id="customerModal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 id="customerModalTitle">زبون جديد</h3>
+        <button class="modal-close" data-close="customerModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="custId" />
+        <div class="form-group">
+          <label for="custName">اسم الزبون *</label>
+          <input type="text" id="custName" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="مثال: محمد من الشغل" />
+        </div>
+        <div class="form-group">
+          <label for="custPhone">الموبايل</label>
+          <input type="tel" id="custPhone" class="input" inputmode="tel" placeholder="01xxxxxxxxx" />
+        </div>
+        <div class="form-group">
+          <label for="custNote">ملاحظة</label>
+          <input type="text" id="custNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" />
+        </div>
+        <div id="custError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="customerModal">إلغاء</button>
+        <button class="btn btn-primary" id="btnSaveCustomer">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v80: تسجيل سداد -->
+  <div class="modal-backdrop" id="paymentModal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <h3>تسجيل سداد</h3>
+        <button class="modal-close" data-close="paymentModal" aria-label="إغلاق">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="payCustomerId" />
+        <p id="payCustomerInfo" style="font-size:13px;color:#0f2548;margin-bottom:10px;line-height:1.9;"></p>
+        <div class="form-group">
+          <label for="payAmount">المبلغ *</label>
+          <input type="number" id="payAmount" class="input" min="0" step="0.5" placeholder="0" />
+        </div>
+        <div class="form-group">
+          <label for="payMethod">طريقة الدفع</label>
+          <select id="payMethod" class="select">
+            <option>كاش</option><option>فودافون كاش</option><option>إنستاباي</option><option>فيزا</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="payNote">ملاحظة</label>
+          <input type="text" id="payNote" class="input bidi-text" dir="auto" style="unicode-bidi:plaintext;text-align:start;" placeholder="اختياري" />
+        </div>
+        <div id="payError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="paymentModal">إلغاء</button>
+        <button class="btn btn-green" id="btnSavePayment">تسجيل السداد</button>
+      </div>
+    </div>
+  </div>
+
   <div id="printArea"></div>
   <div id="toast" class="toast"></div>
 
@@ -2998,10 +3343,10 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       }
 
-      function groupByMonth(sales, expenses, returns, closings, wastages, shortages, shortageHistory) {
+      function groupByMonth(sales, expenses, returns, closings, wastages, shortages, shortageHistory, payments, purchases, supplierPayments, stocktakes) {
         const map = {};
         const ensure = (k) => {
-          if (!map[k]) map[k] = { sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [] };
+          if (!map[k]) map[k] = { sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], payments: [], purchases: [], supplierPayments: [], stocktakes: [] };
           return map[k];
         };
         (sales || []).forEach(x => ensure(getMonthKey(x.date)).sales.push(x));
@@ -3011,7 +3356,90 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         (wastages || []).forEach(x => ensure(getMonthKey(x.date)).wastages.push(x));
         (shortages || []).forEach(x => ensure(getMonthKey(x.date)).shortages.push(x));
         (shortageHistory || []).forEach(x => ensure(getMonthKey(x.date)).shortageHistory.push(x));
+        (payments || []).forEach(x => ensure(getMonthKey(x.date)).payments.push(x));
+        (purchases || []).forEach(x => ensure(getMonthKey(x.date)).purchases.push(x));
+        (supplierPayments || []).forEach(x => ensure(getMonthKey(x.date)).supplierPayments.push(x));
+        (stocktakes || []).forEach(x => ensure(getMonthKey(x.date)).stocktakes.push(x));
         return map;
+      }
+
+
+      // ===== v79: باسورد المخزن ما يتخزنش ولا يتبعت readable =====
+      // SHA-256 خالص بجافاسكريبت (من غير مكتبات) + salt + تكرار، فاللي في
+      // التخزين وفي السحابة وفي ملف النسخة يبقى بصمة مش الباسورد نفسه.
+      function sha256Hex(input) {
+        const rrot = (x, n) => (x >>> n) | (x << (32 - n));
+        const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                   0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                   0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                   0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                   0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                   0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                   0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                   0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+        const str = unescape(encodeURIComponent(String(input)));
+        const len = str.length;
+        const words = [];
+        for (let i = 0; i < len; i++) words[i >> 2] = (words[i >> 2] || 0) | (str.charCodeAt(i) << (24 - (i % 4) * 8));
+        words[len >> 2] = (words[len >> 2] || 0) | (0x80 << (24 - (len % 4) * 8));
+        const total = (((len + 8) >> 6) + 1) * 16;
+        while (words.length < total) words.push(0);
+        words[total - 1] = len * 8;
+        words[total - 2] = Math.floor((len * 8) / 0x100000000);
+        let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+        const w = new Array(64);
+        for (let i = 0; i < total; i += 16) {
+          for (let t = 0; t < 16; t++) w[t] = words[i + t] | 0;
+          for (let t = 16; t < 64; t++) {
+            const s0 = rrot(w[t - 15], 7) ^ rrot(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+            const s1 = rrot(w[t - 2], 17) ^ rrot(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+            w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+          }
+          let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+          for (let t = 0; t < 64; t++) {
+            const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + K[t] + w[t]) | 0;
+            const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) | 0;
+            h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+          }
+          H = [(H[0] + a) | 0, (H[1] + b) | 0, (H[2] + c) | 0, (H[3] + d) | 0,
+               (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
+        }
+        return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+      }
+      const PIN_ITERATIONS = 1200;
+      function pinHashOf(pin, salt) {
+        let h = salt + '|' + String(pin);
+        for (let i = 0; i < PIN_ITERATIONS; i++) h = sha256Hex(h);
+        return h;
+      }
+      function isPinHash(v) { return typeof v === 'string' && v.indexOf('sha256$') === 0; }
+      function makePinRecord(pin) {
+        const salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        return 'sha256$' + salt + '$' + pinHashOf(pin, salt);
+      }
+      // الباسورد الافتراضي 1234 ببصمة ثابتة عشان كل الأجهزة تحسب نفس القيمة
+      const DEFAULT_PIN_RECORD = 'sha256$kos-default$' + pinHashOf('1234', 'kos-default');
+      // لو الجهاز لسه فيه الباسورد readable من نسخة قديمة، بنحوّله لبصمة فوراً
+      function ensurePinHashed() {
+        if (!state || isPinHash(state.inventoryPin)) return false;
+        state.inventoryPin = makePinRecord(state.inventoryPin || '1234');
+        changeSeq++;
+        if (!dirtySince) dirtySince = Date.now();
+        storeLocal();
+        if (ready) flush();
+        return true;
+      }
+      function pinMatches(entered, stored) {
+        if (isPinHash(stored)) {
+          const parts = String(stored).split('$');
+          return pinHashOf(entered, parts[1]) === parts[2];
+        }
+        // نسخة قديمة كان فيها الباسورد readable: بنقبله مرة واحدة وبعدها بنحوّله لبصمة
+        return String(entered) === String(stored || '1234');
       }
 
       function setSyncStatus(color, text) {
@@ -3024,6 +3452,9 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       const BASE_KEY = STORAGE_KEY + '_base';
       const clone = (o) => JSON.parse(JSON.stringify(o));
       let base = null, ready = false, monthsStarted = false, migrating = false;
+      // v79: طابور المزامنة — changeSeq بيزيد مع كل تغيير، وdirtySince وقت أول تغيير
+      // لسه ما اترفعش، وpendingOp العملية اللي في الطريق أو اللي فشلت.
+      let changeSeq = 0, dirtySince = 0, pendingOp = null, retryTimer = null, retryDelay = 5000;
 
       // التخزين على الجهاز في IndexedDB: البيانات ونسخة المزامنة بيتحفظوا مع بعض في عملية واحدة
       let idb = null, persistQueued = false, oldKeysPending = false;
@@ -3050,7 +3481,10 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         persistQueued = false;
         try {
           const tx = idb.transaction('kv', 'readwrite', { durability: 'strict' });
-          tx.objectStore('kv').put({ state, base }, 'data');
+          // v79: بنحفظ العملية اللي لسه ما اتأكدتش مع البيانات، فلو التطبيق اتقفل
+          // والنت مقطوع، التغيير بيفضل في الطابور وبيترفع لما يرجع.
+          const queued = pendingOp ? { id: pendingOp.id, sent: pendingOp.sent, seq: pendingOp.seq, at: pendingOp.at } : null;
+          tx.objectStore('kv').put({ state, base, pending: queued }, 'data');
           tx.oncomplete = () => {
             if (!oldKeysPending) return;
             oldKeysPending = false;
@@ -3067,13 +3501,23 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         queueMicrotask(writeNow);
       }
 
-      // بيبعت الفرق بس (اللي اتغير على الجهاز ده) مش البيانات كلها
-      function flush() {
-        if (!ready) return false;
+      // ===== v79: المزامنة ما تفقدش أي تغيير =====
+      // قاعدة واحدة: base (اللي السحابة أكدته) ما بيتحركش غير بعد ما الرفع ينجح.
+      // لو الرفع فشل، الفرق بيفضل موجود وبيتعاد لوحده، والشريط العلوي بيقول كده.
+      const EMPTY_BASE = {
+        products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [],
+        shortages: [], shortageHistory: [], sellers: [], dayOpen: null, inventoryPin: DEFAULT_PIN_RECORD,
+        customers: [], payments: [], suppliers: [], purchases: [], supplierPayments: [], stocktakes: [], sellerPin: ''
+      };
+      function baseOrEmpty() { return base || EMPTY_BASE; }
+
+      // بيبني الفرق بس (اللي اتغير على الجهاز ده) مش البيانات كلها
+      function buildDiff() {
+        const b = baseOrEmpty();
         const FV = firebase.firestore.FieldValue;
         const batch = cloudDoc.firestore.batch();
         const main = {}, months = {};
-        const oldP = new Map(base.products.map(p => [p.id, p]));
+        const oldP = new Map((b.products || []).map(p => [p.id, p]));
         state.products.forEach(p => {
           const o = oldP.get(p.id);
           oldP.delete(p.id);
@@ -3081,13 +3525,13 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           Object.keys(p).forEach(f => {
             if (p[f] === o[f]) return;
             if (f === 'variants') {
-              const a = o.variants, b = p.variants, path = 'productsMap.' + p.id + '.variants';
-              if (!a || !b) { if (a || b) main[path] = b || null; return; }
-              Object.keys(a).forEach(v => { if (!b[v]) main[path + '.' + v] = FV.delete(); });
-              Object.keys(b).forEach(v => {
-                if (!a[v]) { main[path + '.' + v] = b[v]; return; }
-                if (b[v].name !== a[v].name) main[path + '.' + v + '.name'] = b[v].name;
-                if (b[v].qty !== a[v].qty) main[path + '.' + v + '.qty'] = FV.increment(Number(b[v].qty) - Number(a[v].qty));
+              const a = o.variants, bb = p.variants, path = 'productsMap.' + p.id + '.variants';
+              if (!a || !bb) { if (a || bb) main[path] = bb || null; return; }
+              Object.keys(a).forEach(v => { if (!bb[v]) main[path + '.' + v] = FV.delete(); });
+              Object.keys(bb).forEach(v => {
+                if (!a[v]) { main[path + '.' + v] = bb[v]; return; }
+                if (bb[v].name !== a[v].name) main[path + '.' + v + '.name'] = bb[v].name;
+                if (bb[v].qty !== a[v].qty) main[path + '.' + v + '.qty'] = FV.increment(Number(bb[v].qty) - Number(a[v].qty));
               });
               return;
             }
@@ -3095,49 +3539,157 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           });
         });
         oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
-        if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
-        if (JSON.stringify(state.sellers || []) !== JSON.stringify(base.sellers || [])) main.sellers = state.sellers || [];
-        if (JSON.stringify(state.dayOpen || null) !== JSON.stringify(base.dayOpen || null)) main.dayOpen = state.dayOpen || null;
-        ['sales', 'expenses', 'returns', 'closings', 'wastages', 'shortages', 'shortageHistory'].forEach(type => {
-          const before = new Set((base[type] || []).map(x => x.id));
-          const after = new Set((state[type] || []).map(x => x.id));
+        if (state.inventoryPin !== b.inventoryPin) main.inventoryPin = state.inventoryPin || DEFAULT_PIN_RECORD;
+        if (JSON.stringify(state.sellers || []) !== JSON.stringify(b.sellers || [])) main.sellers = state.sellers || [];
+        if (JSON.stringify(state.customers || []) !== JSON.stringify(b.customers || [])) main.customers = state.customers || [];
+        if (JSON.stringify(state.suppliers || []) !== JSON.stringify(b.suppliers || [])) main.suppliers = state.suppliers || [];
+        if ((state.sellerPin || '') !== (b.sellerPin || '')) main.sellerPin = state.sellerPin || '';
+        if (JSON.stringify(state.dayOpen || null) !== JSON.stringify(b.dayOpen || null)) main.dayOpen = state.dayOpen || null;
+        ['sales', 'expenses', 'returns', 'closings', 'wastages', 'shortages', 'shortageHistory', 'payments', 'purchases', 'supplierPayments', 'stocktakes'].forEach(type => {
           const add = (x, op) => {
             const m = months[getMonthKey(x.date)] = months[getMonthKey(x.date)] || {};
             const t = m[type] = m[type] || { union: [], remove: [] };
             t[op].push(x);
           };
-          const beforeById = new Map((base[type] || []).map(x => [x.id, x]));
+          const beforeById = new Map((b[type] || []).map(x => [x.id, x]));
           const afterById = new Map((state[type] || []).map(x => [x.id, x]));
           (state[type] || []).forEach(x => {
             const old = beforeById.get(x.id);
             if (!old) add(x, 'union');
             else if (JSON.stringify(old) !== JSON.stringify(x)) { add(old, 'remove'); add(x, 'union'); }
           });
-          (base[type] || []).forEach(x => { if (!afterById.has(x.id)) add(x, 'remove'); });
+          (b[type] || []).forEach(x => { if (!afterById.has(x.id)) add(x, 'remove'); });
         });
-        if (!Object.keys(main).length && !Object.keys(months).length) return false;
+        return { batch, main, months };
+      }
+
+      function syncFailedText() {
+        const t = dirtySince ? new Date(dirtySince).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+        return 'تغييرات على الجهاز لسه ما اترفعتش' + (t ? ' (من ' + t + ')' : '') + ' — بجرب تاني';
+      }
+
+      function flush() {
+        if (!ready) return false;
+        if (pendingOp && pendingOp.inFlight) return false;
+        const { batch, main, months } = buildDiff();
+        if (!Object.keys(main).length && !Object.keys(months).length) {
+          pendingOp = null;
+          dirtySince = 0;
+          showSyncState();
+          return false;
+        }
+        const opId = 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        main.lastOpId = opId;
+        const sent = clone(state);
+        const seq = changeSeq;
         if (Object.keys(main).length) batch.update(cloudDoc, main);
         Object.keys(months).forEach(mk => {
-          ['union', 'remove'].forEach(op => {
+          // v83: المسح قبل الإضافة. لو السطر اتعدّل (زي مرتجع جزئي) لازم القديم يتشال
+          // الأول وبعدها الجديد يتضاف، وإلا الاتنين في نفس الدفعة يمسحوا بعض.
+          ['remove', 'union'].forEach(op => {
             const data = {};
             Object.keys(months[mk]).forEach(type => {
               const list = months[mk][type][op];
-              if (list.length) data[type] = op === 'union' ? FV.arrayUnion(...list) : FV.arrayRemove(...list);
+              if (list.length) data[type] = op === 'union' ? firebase.firestore.FieldValue.arrayUnion(...list) : firebase.firestore.FieldValue.arrayRemove(...list);
             });
             if (Object.keys(data).length) batch.set(monthsCol.doc(mk), data, { merge: true });
           });
         });
-        base = clone(state);
-        storeLocal();
-        setSyncStatus('#f59e0b', 'جاري المزامنة...');
-        batch.commit()
-          .then(() => setSyncStatus('#34d399', 'متزامن لايف ☁️'))
-          .catch(() => setSyncStatus('#ef4444', 'المزامنة فشلت: خد نسخة JSON وراجع الـ Rules'));
+        pendingOp = { id: opId, inFlight: true, at: Date.now(), sent, seq };
+        setSyncStatus('#f59e0b', 'بيرفع التغييرات...');
+        batch.commit().then(() => {
+          // الرفع اتأكد: دلوقتي بس نعتبر التغييرات دي مرفوعة
+          base = pendingOp ? pendingOp.sent : sent;
+          pendingOp = null;
+          retryDelay = 5000;
+          clearTimeout(retryTimer);
+          if (changeSeq !== seq) {
+            setSyncStatus('#f59e0b', 'فيه تغييرات جديدة بتترفع...');
+            flush();
+          } else {
+            dirtySince = 0;
+            setSyncStatus('#34d399', 'متزامن لايف ☁️');
+          }
+          storeLocal();
+        }).catch(err => {
+          const code = String((err && (err.code || err.message)) || err);
+          pendingOp = { id: opId, inFlight: false, at: Date.now(), sent, seq, error: code };
+          setSyncStatus('#ef4444', syncFailedText());
+          scheduleRetry();
+        });
         return true;
+      }
+
+      window.addEventListener('online', () => { if (pendingOp) retryFlush(); });
+      window.addEventListener('focus', () => { if (pendingOp && !pendingOp.inFlight) retryFlush(); });
+
+      function scheduleRetry() {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(retryFlush, retryDelay);
+        retryDelay = Math.min(Math.round(retryDelay * 1.8), 60000);
+      }
+
+      // إعادة المحاولة: بنسأل السيرفر الأول لو العملية اللي فشلت كانت وصلت فعلاً
+      // (ممكن الرفع ينجح والسيرفر ما يردش)، عشان ما نزوّدش كمية مرتين.
+      async function retryFlush() {
+        if (!ready) return;
+        if (!pendingOp) { if (changeSeq && base) flush(); return; }
+        const op = pendingOp;
+        let serverData = null, readOk = false;
+        try {
+          const snap = await cloudDoc.get({ source: 'server' });
+          serverData = snap && snap.exists ? snap.data() : null;
+          readOk = true;
+        } catch (e) {
+          scheduleRetry();
+          return;
+        }
+        if (readOk && serverData && serverData.lastOpId === op.id) {
+          base = op.sent;
+          pendingOp = null;
+          retryDelay = 5000;
+          clearTimeout(retryTimer);
+          if (changeSeq !== op.seq) flush();
+          else { dirtySince = 0; setSyncStatus('#34d399', 'متزامن لايف ☁️'); }
+          storeLocal();
+          return;
+        }
+        pendingOp = null;
+        flush();
+      }
+
+      // دمج بيسيب التغييرات اللي لسه ما اترفعتش فوق اللي جاي من السحابة
+      function mergeProductsKeepLocal(remoteList) {
+        if (!pendingOp) return remoteList;
+        const b = baseOrEmpty();
+        const baseById = new Map((b.products || []).map(p => [p.id, p]));
+        const localById = new Map(state.products.map(p => [p.id, p]));
+        const out = [];
+        const seen = new Set();
+        remoteList.forEach(rp => {
+          seen.add(rp.id);
+          const lp = localById.get(rp.id), bp = baseById.get(rp.id);
+          if (lp && JSON.stringify(lp) !== JSON.stringify(bp || null)) out.push(lp);
+          else out.push(rp);
+        });
+        state.products.forEach(lp => {
+          if (seen.has(lp.id)) return;
+          const bp = baseById.get(lp.id);
+          if (!bp || JSON.stringify(lp) !== JSON.stringify(bp)) out.push(lp);
+        });
+        return out;
+      }
+      function mergeListsKeepLocal(remote, local) {
+        if (!pendingOp) return remote;
+        const ids = new Set(remote.map(x => x.id));
+        return remote.concat((local || []).filter(x => !ids.has(x.id)));
       }
 
       let cloudMeta = {};
       function showSyncState() {
+        if (pendingOp && !pendingOp.inFlight) { setSyncStatus('#ef4444', syncFailedText()); return; }
+        if (pendingOp && pendingOp.inFlight) { setSyncStatus('#f59e0b', 'بيرفع التغييرات...'); return; }
+        if (dirtySince) { setSyncStatus('#f59e0b', 'فيه تغييرات محفوظة على الجهاز، بتترفع...'); return; }
         if (cloudMeta.hasPendingWrites) setSyncStatus('#f59e0b', 'محفوظ على الجهاز، لسه ما اترفعش');
         else if (cloudMeta.fromCache) setSyncStatus('#f59e0b', 'أوفلاين (محفوظ على الجهاز)');
         else setSyncStatus('#34d399', 'متزامن لايف ☁️');
@@ -3146,7 +3698,8 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       function applyRemote() {
         scanRemoteNotifications();
         state.products.forEach(sumV);
-        base = clone(state);
+        // v79: لو فيه تغييرات على الجهاز لسه ما اتأكدتش، ما نعتبرهاش مرفوعة
+        if (!pendingOp) base = clone(state);
         storeLocal();
         if (migrateMinQty()) saveState();
         renderAll();
@@ -3161,22 +3714,26 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         monthsStarted = true;
         monthsCol.onSnapshot(q => {
           if (q.empty && q.metadata.fromCache) return;
-          const sales = [], expenses = [], returns = [], wastages = [], shortages = [], shortageHistory = [];
+          const sales = [], expenses = [], returns = [], wastages = [], shortages = [], shortageHistory = [], payments = [], purchases = [], supplierPayments = [], stocktakes = [];
           q.forEach(d => returns.push(...(d.data().returns || [])));
           const closings = [];
           q.forEach(d => closings.push(...(d.data().closings || [])));
           q.forEach(d => wastages.push(...(d.data().wastages || [])));
           q.forEach(d => shortages.push(...(d.data().shortages || [])));
           q.forEach(d => shortageHistory.push(...(d.data().shortageHistory || [])));
-          q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); });
+          q.forEach(d => { sales.push(...(d.data().sales || [])); expenses.push(...(d.data().expenses || [])); payments.push(...(d.data().payments || [])); purchases.push(...(d.data().purchases || [])); supplierPayments.push(...(d.data().supplierPayments || [])); stocktakes.push(...(d.data().stocktakes || [])); });
           const newest = (a, b) => new Date(b.date) - new Date(a.date);
-          state.sales = sales.sort(newest);
-          state.expenses = expenses.sort(newest);
-          state.returns = returns.sort(newest);
-          state.closings = closings.sort(newest);
-          state.wastages = wastages.sort(newest);
-          state.shortages = shortages.sort(newest);
-          state.shortageHistory = shortageHistory.sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
+          state.sales = mergeListsKeepLocal(sales.sort(newest), state.sales);
+          state.expenses = mergeListsKeepLocal(expenses.sort(newest), state.expenses);
+          state.returns = mergeListsKeepLocal(returns.sort(newest), state.returns);
+          state.closings = mergeListsKeepLocal(closings.sort(newest), state.closings);
+          state.wastages = mergeListsKeepLocal(wastages.sort(newest), state.wastages);
+          state.shortages = mergeListsKeepLocal(shortages.sort(newest), state.shortages);
+          state.shortageHistory = mergeListsKeepLocal(shortageHistory.sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date)), state.shortageHistory);
+          state.payments = mergeListsKeepLocal(payments.sort(newest), state.payments);
+          state.purchases = mergeListsKeepLocal(purchases.sort(newest), state.purchases);
+          state.supplierPayments = mergeListsKeepLocal(supplierPayments.sort(newest), state.supplierPayments);
+          state.stocktakes = mergeListsKeepLocal(stocktakes.sort(newest), state.stocktakes);
           applyRemote();
         }, onSyncError);
       }
@@ -3189,13 +3746,21 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
             if (!ready) {
               if (state.isDemo) base = clone(state);
               ready = true;
+              if (pendingOp) { retryFlush(); startMonths(); return; }
               if (flush()) { startMonths(); return; }
             }
-            state.products = Object.values(data.productsMap).filter(p => p && p.id)
+            const remoteProducts = Object.values(data.productsMap).filter(p => p && p.id)
               .sort((a, b) => String(a.code).localeCompare(String(b.code), 'en', { numeric: true }));
-            state.inventoryPin = data.inventoryPin || '1234';
-            state.sellers = data.sellers || [];
-            state.dayOpen = data.dayOpen || null;
+            state.products = mergeProductsKeepLocal(remoteProducts);
+            const localPinChanged = base && state.inventoryPin !== base.inventoryPin;
+            if (!(pendingOp && localPinChanged)) state.inventoryPin = data.inventoryPin || DEFAULT_PIN_RECORD;
+            ensurePinHashed();
+            const localSellersChanged = base && JSON.stringify(state.sellers || []) !== JSON.stringify(base.sellers || []);
+            if (!(pendingOp && localSellersChanged)) state.sellers = data.sellers || [];
+            const localDayChanged = base && JSON.stringify(state.dayOpen || null) !== JSON.stringify(base.dayOpen || null);
+            if (!(pendingOp && localDayChanged)) state.dayOpen = data.dayOpen || null;
+            state.sellerPin = data.sellerPin || '';
+            claimStoreOwner(data);
             state.isDemo = false;
             applyRemote();
             startMonths();
@@ -3209,11 +3774,12 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
               const local = state.isDemo ? [] : state.products;
               tx.set(cloudDoc, {
                 productsMap: toMap(d ? d.products : local),
-                inventoryPin: (d && d.inventoryPin) || state.inventoryPin || '1234',
+                inventoryPin: (d && d.inventoryPin) || state.inventoryPin || DEFAULT_PIN_RECORD,
+                ownerEmail: (d && d.ownerEmail) || currentUserEmail(),
                 schemaVersion: 3
               });
               // بيانات قديمة جدًا كانت جوه المستند الرئيسي، أو أول تشغيل للسحابة
-              const g = groupByMonth(d ? d.sales : (state.isDemo ? [] : state.sales), d ? d.expenses : (state.isDemo ? [] : state.expenses), d ? d.returns : (state.isDemo ? [] : state.returns), d ? d.closings : (state.isDemo ? [] : state.closings), d ? d.wastages : (state.isDemo ? [] : state.wastages), state.shortages, state.shortageHistory);
+              const g = groupByMonth(d ? d.sales : (state.isDemo ? [] : state.sales), d ? d.expenses : (state.isDemo ? [] : state.expenses), d ? d.returns : (state.isDemo ? [] : state.returns), d ? d.closings : (state.isDemo ? [] : state.closings), d ? d.wastages : (state.isDemo ? [] : state.wastages), state.shortages, state.shortageHistory, state.isDemo ? [] : (state.payments || []), state.isDemo ? [] : (state.purchases || []), state.isDemo ? [] : (state.supplierPayments || []), state.isDemo ? [] : (state.stocktakes || []));
               Object.keys(g).forEach(mk => {
                 const data = {};
                 if (g[mk].sales.length) data.sales = firebase.firestore.FieldValue.arrayUnion(...g[mk].sales);
@@ -3223,11 +3789,68 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
                 if (g[mk].wastages.length) data.wastages = firebase.firestore.FieldValue.arrayUnion(...g[mk].wastages);
                 if (g[mk].shortages.length) data.shortages = firebase.firestore.FieldValue.arrayUnion(...g[mk].shortages);
                 if (g[mk].shortageHistory.length) data.shortageHistory = firebase.firestore.FieldValue.arrayUnion(...g[mk].shortageHistory);
+                if (g[mk].payments.length) data.payments = firebase.firestore.FieldValue.arrayUnion(...g[mk].payments);
+                if (g[mk].purchases.length) data.purchases = firebase.firestore.FieldValue.arrayUnion(...g[mk].purchases);
+                if (g[mk].supplierPayments.length) data.supplierPayments = firebase.firestore.FieldValue.arrayUnion(...g[mk].supplierPayments);
+                if (g[mk].stocktakes.length) data.stocktakes = firebase.firestore.FieldValue.arrayUnion(...g[mk].stocktakes);
                 tx.set(monthsCol.doc(mk), data, { merge: true });
               });
             }).then(() => { base = clone(state); }).catch(onSyncError).finally(() => { migrating = false; });
           }
         }, onSyncError);
+      }
+
+      // v79: أول جهاز بيسجل دخول بيعلّم المستند إنه بتاعه، وقواعد Firestore
+      // بتقفل البيانات على صاحب الإيميل ده. لو الحقل موجود بالفعل ما بنلمسوش.
+      function currentUserEmail() {
+        try {
+          const u = firebase.auth().currentUser;
+          return (u && u.email) ? String(u.email) : '';
+        } catch (e) { return ''; }
+      }
+      let ownerClaimed = false;
+      function claimStoreOwner(data) {
+        if (ownerClaimed || !cloudDoc) return;
+        if (data && data.ownerEmail) { ownerClaimed = true; return; }
+        const email = currentUserEmail();
+        if (!email) return;
+        ownerClaimed = true;
+        try {
+          cloudDoc.set({ ownerEmail: email }, { merge: true }).catch(() => { ownerClaimed = false; });
+        } catch (e) { ownerClaimed = false; }
+      }
+
+      // v79: فحص المزامنة من داخل البرنامج بدل التخمين
+      async function runSyncCheck() {
+        const box = document.getElementById('syncDiagResult');
+        const lines = [];
+        const email = currentUserEmail();
+        lines.push(email ? 'الحساب: ' + escapeHtml(email) : 'مش مسجل دخول — المزامنة مش هتشتغل');
+        if (!ready || !cloudDoc) {
+          lines.push('المزامنة لسه ما بدأتش (مفيش نت، أو Firebase ما اتحمّلش).');
+          box.innerHTML = lines.join('<br>');
+          return;
+        }
+        box.innerHTML = 'بيفحص...';
+        try {
+          const snap = await cloudDoc.get({ source: 'server' });
+          const d = snap && snap.exists ? snap.data() : null;
+          lines.push(d ? 'قراءة المستند: تمام (' + Object.keys(d.productsMap || {}).length + ' صنف على السحابة)' : 'المستند لسه فاضي على السحابة.');
+          if (d && d.ownerEmail) lines.push('المستند مسجل باسم: ' + escapeHtml(d.ownerEmail));
+          else lines.push('المستند لسه ما اتسجلش باسم حد (ownerEmail فاضي).');
+          lines.push('تغييرات لسه ما اترفعتش: ' + (pendingOp ? 'أيوه' : 'لا'));
+          if (pendingOp && pendingOp.error) lines.push('آخر خطأ: ' + escapeHtml(pendingOp.error));
+          if (d && d.lastOpId) lines.push('آخر عملية مرفوعة: ' + escapeHtml(String(d.lastOpId)));
+        } catch (e) {
+          const code = String((e && (e.code || e.message)) || e);
+          lines.push('قراءة المستند فشلت: ' + escapeHtml(code));
+          if (code.indexOf('permission') >= 0 || code.indexOf('PERMISSION') >= 0) {
+            lines.push('يعني قواعد Firestore رافضة الحساب ده. راجع خطوات القواعد في ملف firestore.rules.');
+          } else if (code.indexOf('unavailable') >= 0 || code.indexOf('offline') >= 0) {
+            lines.push('يعني مفيش نت دلوقتي. البيانات محفوظة على الجهاز وهتترفع لما يرجع.');
+          }
+        }
+        box.innerHTML = lines.join('<br>');
       }
 
       function initCloudSync() {
@@ -3311,7 +3934,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         { id: 'demo_6', code: '6', name: 'سماعة بلوتوث ايربودز (هاي كوبي)', category: 'سماعات', wholesale: 220, sale: 450, qty: 2, minQty: 3 }
       ];
 
-      let state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
+      let state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], customers: [], payments: [], suppliers: [], purchases: [], supplierPayments: [], stocktakes: [], sellerPin: '', isDemo: false };
       let basket = [];
       let posCategory = 'الكل';
       let paymentMethod = 'كاش';
@@ -3351,9 +3974,16 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
                 sales: parsed.sales,
                 expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastages: Array.isArray(parsed.wastages) ? parsed.wastages : [],
                 shortages: Array.isArray(parsed.shortages) ? parsed.shortages : [], shortageHistory: Array.isArray(parsed.shortageHistory) ? parsed.shortageHistory : [],
+                customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+                payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+                suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [],
+                purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
+                supplierPayments: Array.isArray(parsed.supplierPayments) ? parsed.supplierPayments : [],
+                stocktakes: Array.isArray(parsed.stocktakes) ? parsed.stocktakes : [],
+                sellerPin: typeof parsed.sellerPin === 'string' ? parsed.sellerPin : '',
                 sellers: parsed.sellers || [], dayOpen: parsed.dayOpen || null,
                 isDemo: !!parsed.isDemo,
-                inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : '1234',
+                inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : DEFAULT_PIN_RECORD,
                 updatedAt: Number(parsed.updatedAt) || 0
               };
               return;
@@ -3364,14 +3994,17 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           products: JSON.parse(JSON.stringify(STARTER_PRODUCTS)),
           sales: [],
           expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [],
+          customers: [], payments: [], suppliers: [], purchases: [], supplierPayments: [], stocktakes: [], sellerPin: '',
           isDemo: true,
-          inventoryPin: '1234'
+          inventoryPin: DEFAULT_PIN_RECORD
         };
         saveState();
       }
 
       function saveState() {
         state.updatedAt = Date.now();
+        changeSeq++;
+        if (!dirtySince) dirtySince = Date.now();
         storeLocal();
         flush();
       }
@@ -3526,14 +4159,16 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
       function verifyInventoryPin() {
         const entered = document.getElementById('invPinInput').value;
-        const currentPin = state.inventoryPin || '1234';
-        if (entered === currentPin) {
+        const currentPin = state.inventoryPin || DEFAULT_PIN_RECORD;
+        if (pinMatches(entered, currentPin)) {
           inventoryUnlocked = true;
           closeModal('invLockModal');
           const act = pendingUnlockAction;
           pendingUnlockAction = null;
           if (act) act();
-          if (currentPin === '1234') showToast('كلمة سر المخزن لسه 1234، غيرها من صفحة المخزن.', 'error');
+          // ترقية الباسورد القديم (اللي كان readable) لبصمة
+          if (!isPinHash(currentPin)) { state.inventoryPin = makePinRecord(entered); saveState(); }
+          if (pinMatches('1234', state.inventoryPin)) showToast('كلمة سر المخزن لسه 1234، غيرها من صفحة المخزن.', 'error');
         } else {
           document.getElementById('invPinError').style.display = 'block';
           document.getElementById('invPinInput').select();
@@ -3555,9 +4190,9 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const newPin = document.getElementById('newPinInput').value.trim();
         const confirmPin = document.getElementById('newPinConfirm').value.trim();
         const errEl = document.getElementById('changePinError');
-        const currentPin = state.inventoryPin || '1234';
+        const currentPin = state.inventoryPin || DEFAULT_PIN_RECORD;
 
-        if (oldPin !== currentPin) {
+        if (!pinMatches(oldPin, currentPin)) {
           errEl.textContent = 'الباسورد الحالي غلط.';
           errEl.style.display = 'block';
           return;
@@ -3572,7 +4207,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           errEl.style.display = 'block';
           return;
         }
-        state.inventoryPin = newPin;
+        state.inventoryPin = makePinRecord(newPin);
         saveState();
         closeModal('changePinModal');
         showToast('تم تغيير باسورد المخزن بنجاح.', 'success');
@@ -3813,7 +4448,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       }
 
       function switchTab(tab) {
-        const locked = ['dashboard', 'inventory', 'sales', 'backup'].includes(tab);
+        const locked = ['dashboard', 'inventory', 'sales', 'backup', 'credit', 'suppliers'].includes(tab);
         if (locked && !inventoryUnlocked) {
           requireInventoryAccess(() => switchTab(tab));
           return;
@@ -3849,9 +4484,639 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         renderPos();
         renderInventory();
         renderSales();
+        renderCredit();
+        renderSuppliers();
         renderExpenses();
         renderWastage();
         renderShortages();
+      }
+
+      // ===== v80: الآجل — زباين، رصيد، مدفوعات =====
+      let creditSheetId = null, pendingCreditCustomer = null;
+
+      function newCustomerId() { return 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+      function customersList() {
+        return (state.customers || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+      }
+      function customerById(id) { return (state.customers || []).find(c => c.id === id) || null; }
+
+      // الرصيد = فواتير الآجل − مرتجعات الآجل − المدفوعات (بيتحسب من السجلات نفسها، مفيش رقم مخزّن يغلط)
+      function customerBalance(id) {
+        const credit = (list) => (list || []).filter(x => x.customerId === id && (x.payment || '') === 'آجل')
+          .reduce((t, x) => t + (Number(x.total) || 0), 0);
+        const paid = (state.payments || []).filter(p => p.customerId === id).reduce((t, p) => t + (Number(p.amount) || 0), 0);
+        return Math.round((credit(state.sales) - credit(state.returns) - paid) * 100) / 100;
+      }
+      function totalCreditOwed() {
+        return Math.round((state.customers || []).reduce((t, c) => t + Math.max(0, customerBalance(c.id)), 0) * 100) / 100;
+      }
+      function cashFromPayments(list) {
+        return (list || []).filter(p => (p.method || 'كاش') === 'كاش').reduce((t, p) => t + (Number(p.amount) || 0), 0);
+      }
+
+      // ===== v82: الموردين وفواتير الشراء والتكلفة الحقيقية =====
+      let purchaseLines = [];
+
+      function newSupplierId() { return 'sup_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+      function suppliersList() { return (state.suppliers || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar')); }
+      function supplierById(id) { return (state.suppliers || []).find(x => x.id === id) || null; }
+
+      // المستحق لمورد = (فواتير الشراء − المدفوع وقت الشراء) − الدفعات اللي بعدها
+      function supplierPayable(id) {
+        const bought = (state.purchases || []).filter(p => p.supplierId === id)
+          .reduce((t, p) => t + (Number(p.total) || 0) - (Number(p.paid) || 0), 0);
+        const paidLater = (state.supplierPayments || []).filter(p => p.supplierId === id)
+          .reduce((t, p) => t + (Number(p.amount) || 0), 0);
+        return Math.round((bought - paidLater) * 100) / 100;
+      }
+      function totalPayable() {
+        return Math.round((state.suppliers || []).reduce((t, sp) => t + Math.max(0, supplierPayable(sp.id)), 0) * 100) / 100;
+      }
+
+      // متوسط تكلفة الشراء الحقيقي للصنف (ولو ليه موديل بنحسب للموديل الأول)
+      function avgCostOf(productId, variantId) {
+        let qty = 0, cost = 0, vqty = 0, vcost = 0;
+        (state.purchases || []).forEach(pu => (pu.lines || []).forEach(l => {
+          if (l.productId !== productId) return;
+          const q = Number(l.qty) || 0, c = Number(l.cost) || 0;
+          qty += q; cost += q * c;
+          if (variantId && l.variantId === variantId) { vqty += q; vcost += q * c; }
+        }));
+        if (variantId && vqty > 0) return Math.round((vcost / vqty) * 100) / 100;
+        if (qty > 0) return Math.round((cost / qty) * 100) / 100;
+        return null;
+      }
+      // تكلفة القطعة المستخدمة في حساب الربح: التكلفة الحقيقية، ولو مفيش شراء مسجل نستخدم سعر الجملة
+      function saleUnitCost(p, variantId) {
+        const real = avgCostOf(p.id, variantId);
+        return real !== null ? real : (Number(p.wholesale) || 0);
+      }
+      function stockValueAtCost() {
+        return Math.round((state.products || []).reduce((t, p) => {
+          const real = avgCostOf(p.id, null);
+          return t + (Number(p.qty) || 0) * (real !== null ? real : (Number(p.wholesale) || 0));
+        }, 0) * 100) / 100;
+      }
+
+      // ===== v84: وضع البائع (أدوار) =====
+      let sellerMode = (function () { try { return sessionStorage.getItem('kos_role') === 'seller'; } catch (e) { return false; } })();
+
+      function setRole(mode) {
+        sellerMode = mode === 'seller';
+        try { sessionStorage.setItem('kos_role', sellerMode ? 'seller' : 'owner'); } catch (e) {}
+        applyRole();
+      }
+      function applyRole() {
+        document.body.classList.toggle('seller-mode', sellerMode);
+        const badge = document.getElementById('roleBadge');
+        if (badge) { badge.hidden = !sellerMode; badge.textContent = 'وضع البائع'; }
+        // البائع مايشوفش خانة تعديل السعر ولا أزرار المسح والتعديل
+        document.querySelectorAll('.price-override').forEach(el => { el.style.display = sellerMode ? 'none' : ''; });
+      }
+      function openRoleGate() {
+        if (!state.sellerPin) { setRole('owner'); return; }
+        const box = document.getElementById('roleGateBody');
+        box.innerHTML = `
+          <p style="font-size:13px;line-height:1.9;margin-bottom:10px;">اختار مين اللي داخل:</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-primary btn-full" data-role="owner">صاحب المحل (باسورد المخزن)</button>
+            <button class="btn btn-outline btn-full" data-role="seller">بائع (باسورد البائع)</button>
+          </div>
+          <div id="rolePinBox" style="display:none;margin-top:10px;">
+            <input type="password" id="rolePinInput" class="input" placeholder="الباسورد" autocomplete="off" />
+            <div id="rolePinError" style="display:none;color:var(--red);font-size:12.5px;font-weight:700;margin-top:6px;">الباسورد غلط.</div>
+            <button class="btn btn-green btn-full" id="btnRolePinGo" style="margin-top:8px;">دخول</button>
+          </div>`;
+        let pendingRole = '';
+        box.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => {
+          pendingRole = b.dataset.role;
+          document.getElementById('rolePinBox').style.display = 'block';
+          document.getElementById('rolePinError').style.display = 'none';
+          const inp = document.getElementById('rolePinInput');
+          inp.value = '';
+          inp.focus();
+        }));
+        box.querySelector('#btnRolePinGo').addEventListener('click', () => {
+          const val = document.getElementById('rolePinInput').value;
+          const ok = pendingRole === 'owner' ? pinMatches(val, state.inventoryPin || DEFAULT_PIN_RECORD) : pinMatches(val, state.sellerPin);
+          if (!ok) { document.getElementById('rolePinError').style.display = 'block'; return; }
+          closeModal('roleGateModal');
+          if (pendingRole === 'owner') { setRole('owner'); inventoryUnlocked = false; }
+          else { setRole('seller'); inventoryUnlocked = false; switchTab('pos'); }
+        });
+        openModal('roleGateModal');
+      }
+
+      // ===== v84: صورة تقرير جاهزة للواتساب =====
+      function reportStats(kind) {
+        const now = new Date();
+        const list = kind === 'month' ? filterByDate(state.sales, 'month', getMonthKey(now.toISOString())) : filterByDate(state.sales, 'today');
+        const expenses = kind === 'month' ? filterByDate(state.expenses, 'month', getMonthKey(now.toISOString())) : filterByDate(state.expenses, 'today');
+        const returns = kind === 'month' ? filterByDate(state.returns, 'month', getMonthKey(now.toISOString())) : filterByDate(state.returns, 'today');
+        const payments = kind === 'month' ? filterByDate(state.payments || [], 'month', getMonthKey(now.toISOString())) : filterByDate(state.payments || [], 'today');
+        const sum = (arr, f) => arr.reduce((t, x) => t + (Number(x[f]) || 0), 0);
+        const total = sum(list, 'total');
+        const profit = sum(list, 'profit');
+        const exp = sum(expenses, 'amount');
+        const rets = sum(returns, 'total');
+        const collected = sum(payments, 'amount');
+        const byName = {};
+        list.forEach(x => { byName[x.name] = (byName[x.name] || 0) + (Number(x.qty) || 0); });
+        const top = Object.entries(byName).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const owed = (state.customers || []).reduce((t, c) => t + Math.max(0, customerBalance(c.id)), 0);
+        return { kind, total, profit, exp, rets, collected, count: list.length, top, owed, qty: sum(list, 'qty'), net: profit - exp };
+      }
+
+      async function makeReportBlob(kind) {
+        const st = reportStats(kind);
+        const W = 1080, H = 1400;
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const ctx = cv.getContext('2d');
+        try { await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        // خلفية
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#f2f5fb'); g.addColorStop(1, '#ffffff');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // هيدر
+        ctx.fillStyle = '#0b4fc8';
+        ctx.fillRect(0, 0, W, 190);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 56px Cairo, Tahoma, sans-serif';
+        ctx.fillText('ملك الاسكرينات', W - 60, 90);
+        ctx.font = 'bold 30px Cairo, Tahoma, sans-serif';
+        ctx.fillStyle = '#cfe0ff';
+        ctx.fillText(st.kind === 'month' ? 'تقرير الشهر — ' + formatMonthLabelAr(getMonthKey(new Date().toISOString())) : 'تقرير اليوم — ' + new Date().toLocaleDateString('ar-EG'), W - 60, 145);
+        // كروت
+        const cards = [
+          ['إجمالي المبيعات', fmtMoney(st.total)],
+          ['عدد الفواتير', String(st.count)],
+          ['القطع المباعة', String(st.qty)],
+          ['صافي الربح', fmtMoney(st.net)],
+          ['مرتجعات', fmtMoney(st.rets)],
+          ['مصروفات', fmtMoney(st.exp)],
+          ['محصل آجل (كاش)', fmtMoney(st.collected)],
+          ['مستحق على الزباين', fmtMoney(st.owed)]
+        ];
+        const cw = (W - 120 - 30) / 2, ch = 150;
+        cards.forEach(([label, val], i) => {
+          const col = i % 2, row = Math.floor(i / 2);
+          const x = W - 60 - cw - col * (cw + 30);
+          const y = 240 + row * (ch + 26);
+          ctx.fillStyle = '#ffffff';
+          roundRect(ctx, x, y, cw, ch, 22);
+          ctx.fill();
+          ctx.strokeStyle = '#c2d2eb'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#64748b';
+          ctx.font = 'bold 28px Cairo, Tahoma, sans-serif';
+          ctx.fillText(label, x + cw - 28, y + 52);
+          ctx.fillStyle = i === 3 ? (st.net >= 0 ? '#059669' : '#dc2626') : '#0f2548';
+          ctx.font = 'bold 46px Cairo, Tahoma, sans-serif';
+          ctx.fillText(val, x + cw - 28, y + 112);
+        });
+        // الأكثر مبيعاً
+        const listY = 240 + 4 * (ch + 26) + 20;
+        ctx.fillStyle = '#0f2548';
+        ctx.font = 'bold 36px Cairo, Tahoma, sans-serif';
+        ctx.fillText('الأكثر مبيعاً', W - 60, listY);
+        ctx.font = 'bold 30px Cairo, Tahoma, sans-serif';
+        if (!st.top.length) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('مفيش مبيعات في الفترة دي.', W - 60, listY + 60);
+        } else {
+          st.top.forEach(([name, q], i) => {
+            const y = listY + 70 + i * 62;
+            ctx.fillStyle = i % 2 ? '#ffffff' : '#f8fafc';
+            roundRect(ctx, 60, y - 40, W - 120, 54, 14);
+            ctx.fill();
+            ctx.fillStyle = '#0f2548';
+            ctx.fillText(name.slice(0, 40), W - 90, y);
+            ctx.fillStyle = '#0b4fc8';
+            ctx.fillText(q + ' قطعة', 90 + 130, y);
+          });
+        }
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 24px Cairo, Tahoma, sans-serif';
+        ctx.fillText('اتعمل ببرنامج ملك الاسكرينات', W - 60, H - 50);
+        return await new Promise(r => cv.toBlob(r, 'image/png'));
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      async function shareReport(kind) {
+        try {
+          showToast('بنجهّز صورة التقرير...', 'success');
+          const blob = await makeReportBlob(kind);
+          if (!blob) { showToast('تعذّر عمل الصورة.', 'error'); return; }
+          const file = new File([blob], `report-${kind}.png`, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'تقرير ملك الاسكرينات' });
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = `king_of_screens_report_${kind}_${getLocalDayKey()}.png`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast('تم تنزيل صورة التقرير.', 'success');
+        } catch (e) { showToast('تعذّر عمل صورة التقرير.', 'error'); }
+      }
+
+      function renderSellerPinState() {
+        const el = document.getElementById('sellerPinState');
+        if (!el) return;
+        el.textContent = state.sellerPin ? 'وضع البائع مفعّل — البائع بيدخل بباسورده.' : 'وضع البائع مش مفعّل.';
+      }
+
+      function renderSuppliers() {
+        const box = document.getElementById('supplierList');
+        if (!box) return;
+        const list = suppliersList();
+        const monthKey = getMonthKey(new Date().toISOString());
+        const monthPurchases = (state.purchases || []).filter(p => getMonthKey(p.date) === monthKey);
+        const monthTotal = monthPurchases.reduce((t, p) => t + (Number(p.total) || 0), 0);
+        document.getElementById('supplierKpis').innerHTML = `
+          <div class="kpi-card red"><div class="kpi-label">مستحق للموردين</div><div class="kpi-value">${fmtMoney(totalPayable())}</div><div class="kpi-sub">${(state.suppliers || []).filter(sp => supplierPayable(sp.id) > 0).length} مورد عليه فلوس</div></div>
+          <div class="kpi-card dark"><div class="kpi-label">مشتريات الشهر</div><div class="kpi-value">${fmtMoney(monthTotal)}</div><div class="kpi-sub">${monthPurchases.length} فاتورة شراء</div></div>
+          <div class="kpi-card green"><div class="kpi-label">قيمة المخزن بالتكلفة الحقيقية</div><div class="kpi-value">${fmtMoney(stockValueAtCost())}</div><div class="kpi-sub">على أساس أسعار الشراء المسجلة</div></div>`;
+        document.getElementById('supplierCount').textContent = `${list.length} مورد`;
+        box.innerHTML = list.length ? list.map(sp => {
+          const due = supplierPayable(sp.id);
+          const cls = due > 0 ? 'badge-red' : 'badge-green';
+          const count = (state.purchases || []).filter(p => p.supplierId === sp.id).length;
+          return `
+            <button type="button" class="inv-row" data-sup-open="${escapeHtml(sp.id)}">
+              <span class="inv-main">
+                <span class="inv-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(sp.name)}</bdi></span>
+                <span class="inv-meta">
+                  <span class="inv-num" style="direction:ltr;unicode-bidi:isolate;">${escapeHtml(sp.phone || 'بدون رقم')}</span>
+                  <span class="inv-dot">·</span>
+                  <span class="inv-models">${count} فاتورة شراء</span>
+                </span>
+              </span>
+              <span class="inv-side">
+                <span class="inv-qty badge ${cls}">${due > 0 ? fmtMoney(due) : 'مسدد'}</span>
+                <span class="inv-chevron" aria-hidden="true">‹</span>
+              </span>
+            </button>`;
+        }).join('') : '<div class="empty-state">مفيش موردين لسه. اضغط «+ مورد جديد».</div>';
+
+        const plist = (state.purchases || []).slice().sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 20);
+        const pbox = document.getElementById('purchaseList');
+        pbox.innerHTML = plist.length ? plist.map(p => {
+          const due = Math.round(((Number(p.total) || 0) - (Number(p.paid) || 0)) * 100) / 100;
+          const items = (p.lines || []).reduce((t, l) => t + (Number(l.qty) || 0), 0);
+          return `
+            <div class="inv-row" style="cursor:default;">
+              <span class="inv-main">
+                <span class="inv-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(p.supplierName || 'مورد')}</bdi></span>
+                <span class="inv-meta">
+                  <span>${fmtDate(p.date)}</span>
+                  <span class="inv-dot">·</span>
+                  <span class="inv-models">${items} قطعة</span>
+                  ${p.note ? `<span class="inv-dot">·</span><span>${escapeHtml(p.note)}</span>` : ''}
+                </span>
+              </span>
+              <span class="inv-side">
+                <span class="inv-qty badge ${due > 0 ? 'badge-red' : 'badge-green'}">${due > 0 ? fmtMoney(due) : 'مدفوع'}</span>
+              </span>
+            </div>`;
+        }).join('') : '<div class="empty-state">مفيش فواتير شراء لسه.</div>';
+      }
+
+      function openSupplierModal(id) {
+        const sp = id ? supplierById(id) : null;
+        document.getElementById('supId').value = sp ? sp.id : '';
+        document.getElementById('supName').value = sp ? (sp.name || '') : '';
+        document.getElementById('supPhone').value = sp ? (sp.phone || '') : '';
+        document.getElementById('supNote').value = sp ? (sp.note || '') : '';
+        document.getElementById('supError').style.display = 'none';
+        document.getElementById('supplierModalTitle').textContent = sp ? 'تعديل مورد' : 'مورد جديد';
+        openModal('supplierModal');
+        setTimeout(() => document.getElementById('supName').focus(), 80);
+      }
+
+      function saveSupplier() {
+        const id = document.getElementById('supId').value;
+        const name = document.getElementById('supName').value.trim();
+        const phone = document.getElementById('supPhone').value.replace(/[^\d+]/g, '');
+        const note = document.getElementById('supNote').value.trim();
+        const errEl = document.getElementById('supError');
+        if (!name) { errEl.textContent = 'اكتب اسم المورد.'; errEl.style.display = 'block'; return; }
+        if (id) { const sp = supplierById(id); if (sp) { sp.name = name; sp.phone = phone; sp.note = note; } }
+        else state.suppliers = (state.suppliers || []).concat([{ id: newSupplierId(), name, phone, note, createdAt: new Date().toISOString() }]);
+        saveState();
+        renderAll();
+        fillPurchaseSuppliers();
+        closeModal('supplierModal');
+        showToast(id ? 'تم تعديل المورد.' : 'تمت إضافة المورد.', 'success');
+      }
+
+      function openSupplierPayModal(id) {
+        const sp = supplierById(id);
+        if (!sp) return;
+        const due = supplierPayable(sp.id);
+        document.getElementById('supPayId').value = sp.id;
+        document.getElementById('supPayInfo').innerHTML = `<bdi dir="auto">${escapeHtml(sp.name)}</bdi> — عليه <b>${fmtMoney(due)}</b>`;
+        document.getElementById('supPayAmount').value = due > 0 ? String(due) : '';
+        document.getElementById('supPayMethod').value = 'كاش';
+        document.getElementById('supPayNote').value = '';
+        document.getElementById('supPayError').style.display = 'none';
+        openModal('supplierPayModal');
+        setTimeout(() => document.getElementById('supPayAmount').select(), 80);
+      }
+
+      function saveSupplierPay() {
+        const id = document.getElementById('supPayId').value;
+        const sp = supplierById(id);
+        const amount = parseFloat(document.getElementById('supPayAmount').value);
+        const errEl = document.getElementById('supPayError');
+        if (!sp) { errEl.textContent = 'المورد مش موجود.'; errEl.style.display = 'block'; return; }
+        if (!(amount > 0)) { errEl.textContent = 'اكتب مبلغ أكبر من صفر.'; errEl.style.display = 'block'; return; }
+        const rec = { id: 'sp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), supplierId: sp.id, supplierName: sp.name, amount: Math.round(amount * 100) / 100, method: document.getElementById('supPayMethod').value, note: document.getElementById('supPayNote').value.trim(), date: new Date().toISOString() };
+        state.supplierPayments = (state.supplierPayments || []).concat([rec]);
+        saveState();
+        renderAll();
+        closeModal('supplierPayModal');
+        showToast(`تم تسجيل دفعة ${fmtMoney(rec.amount)} لـ ${sp.name}.`, 'success');
+      }
+
+      function fillPurchaseSuppliers() {
+        const sel = document.getElementById('purSupplier');
+        if (!sel) return;
+        const cur = sel.value;
+        const list = suppliersList();
+        sel.innerHTML = '<option value="">اختار المورد...</option>' + list.map(sp => `<option value="${escapeHtml(sp.id)}">${escapeHtml(sp.name)}</option>`).join('');
+        sel.value = list.some(sp => sp.id === cur) ? cur : '';
+      }
+
+      function purchaseProductOptions(selectedId) {
+        return '<option value="">اختار الصنف...</option>' + state.products.map(p =>
+          `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.name)}${p.code ? ' (' + escapeHtml(p.code) + ')' : ''}</option>`).join('');
+      }
+
+      function renderPurchaseLines() {
+        const box = document.getElementById('purLines');
+        box.innerHTML = purchaseLines.map((l, i) => `
+          <div style="display:flex;gap:4px;align-items:center;">
+            <select class="select" data-pur-prod="${i}" style="flex:2;min-width:0;">${purchaseProductOptions(l.productId)}</select>
+            <input type="number" class="input" data-pur-qty="${i}" value="${l.qty || ''}" placeholder="عدد" style="flex:1;min-width:56px;" min="1" step="1" />
+            <input type="number" class="input" data-pur-cost="${i}" value="${l.cost || ''}" placeholder="تكلفة" style="flex:1;min-width:60px;" min="0" step="0.5" />
+            <button type="button" class="btn btn-sm btn-danger" data-pur-rm="${i}" aria-label="مسح">&times;</button>
+          </div>`).join('');
+        recalcPurchaseTotal();
+      }
+      function recalcPurchaseTotal() {
+        const total = purchaseLines.reduce((t, l) => t + (Number(l.qty) || 0) * (Number(l.cost) || 0), 0);
+        document.getElementById('purTotal').textContent = fmtMoney(Math.round(total * 100) / 100);
+        return Math.round(total * 100) / 100;
+      }
+      function openPurchaseModal() {
+        purchaseLines = [{ productId: '', qty: 1, cost: '' }];
+        fillPurchaseSuppliers();
+        document.getElementById('purDate').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('purPaid').value = '';
+        document.getElementById('purNote').value = '';
+        document.getElementById('purMethod').value = 'كاش';
+        document.getElementById('purError').style.display = 'none';
+        renderPurchaseLines();
+        openModal('purchaseModal');
+      }
+      function savePurchase() {
+        const supplierId = document.getElementById('purSupplier').value;
+        const sp = supplierById(supplierId);
+        const errEl = document.getElementById('purError');
+        if (!sp) { errEl.textContent = 'اختار المورد.'; errEl.style.display = 'block'; return; }
+        const lines = purchaseLines.map(l => ({ productId: l.productId, qty: Math.round(Number(l.qty) || 0), cost: Math.round((Number(l.cost) || 0) * 100) / 100 })).filter(l => l.productId && l.qty > 0);
+        if (!lines.length) { errEl.textContent = 'ضيف صنف واحد على الأقل بعدد وتكلفة.'; errEl.style.display = 'block'; return; }
+        const total = Math.round(lines.reduce((t, l) => t + l.qty * l.cost, 0) * 100) / 100;
+        const paidRaw = document.getElementById('purPaid').value;
+        let paid = paidRaw === '' ? total : parseFloat(paidRaw);
+        if (isNaN(paid) || paid < 0) paid = 0;
+        paid = Math.min(Math.round(paid * 100) / 100, total);
+        const dateStr = document.getElementById('purDate').value;
+        const date = dateStr ? new Date(dateStr + 'T12:00:00').toISOString() : new Date().toISOString();
+        const record = {
+          id: 'pur_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          supplierId: sp.id, supplierName: sp.name, date, total, paid,
+          method: document.getElementById('purMethod').value,
+          note: document.getElementById('purNote').value.trim(),
+          lines: lines.map(l => {
+            const p = state.products.find(x => x.id === l.productId);
+            return { productId: l.productId, name: p ? p.name : '', variantId: '', qty: l.qty, cost: l.cost };
+          })
+        };
+        // تزويد المخزن بنفس الكميات
+        lines.forEach(l => {
+          const p = state.products.find(x => x.id === l.productId);
+          if (!p) return;
+          const models = vList(p);
+          changeStock(p, models.length ? models[0].id : '', l.qty);
+        });
+        state.purchases = (state.purchases || []).concat([record]);
+        saveState();
+        renderAll();
+        closeModal('purchaseModal');
+        showToast(`تم تسجيل فاتورة شراء بـ ${fmtMoney(total)} وتزويد المخزن.`, 'success');
+      }
+
+      function renderCredit() {
+        const box = document.getElementById('creditList');
+        if (!box) return;
+        const q = (document.getElementById('creditSearch').value || '').trim().toLowerCase();
+        const all = customersList();
+        const list = all.filter(c => !q || String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').includes(q));
+        const owed = totalCreditOwed();
+        const withDebt = all.filter(c => customerBalance(c.id) > 0).length;
+        const todayPays = inShift(state.payments || []);
+        document.getElementById('creditKpis').innerHTML = `
+          <div class="kpi-card red"><div class="kpi-label">إجمالي اللي على الزباين</div><div class="kpi-value">${fmtMoney(owed)}</div><div class="kpi-sub">${withDebt} زبون عليه فلوس</div></div>
+          <div class="kpi-card green"><div class="kpi-label">محصل النهارده (كاش)</div><div class="kpi-value">${fmtMoney(cashFromPayments(todayPays))}</div><div class="kpi-sub">${todayPays.length} سداد النهارده</div></div>
+          <div class="kpi-card dark"><div class="kpi-label">عدد الزباين</div><div class="kpi-value">${all.length}</div><div class="kpi-sub">مسجلين في الآجل</div></div>`;
+        const countEl = document.getElementById('creditCount');
+        if (countEl) countEl.textContent = `${list.length} زبون`;
+        if (!list.length) {
+          box.innerHTML = '<div class="empty-state">مفيش زباين لسه. اضغط «+ زبون جديد».</div>';
+          return;
+        }
+        box.innerHTML = list.map(c => {
+          const bal = customerBalance(c.id);
+          const cls = bal > 0 ? 'badge-red' : 'badge-green';
+          const invoices = (state.sales || []).filter(x => x.customerId === c.id && (x.payment || '') === 'آجل').length;
+          return `
+            <button type="button" class="inv-row" data-credit-open="${escapeHtml(c.id)}">
+              <span class="inv-main">
+                <span class="inv-name bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(c.name)}</bdi></span>
+                <span class="inv-meta">
+                  <span class="inv-num" style="direction:ltr;unicode-bidi:isolate;">${escapeHtml(c.phone || 'بدون رقم')}</span>
+                  <span class="inv-dot">·</span>
+                  <span class="inv-models">${invoices} فاتورة آجل</span>
+                  ${c.note ? `<span class="inv-dot">·</span><span>${escapeHtml(c.note)}</span>` : ''}
+                </span>
+              </span>
+              <span class="inv-side">
+                <span class="inv-qty badge ${cls}">${bal > 0 ? fmtMoney(bal) : 'مسدد'}</span>
+                <span class="inv-chevron" aria-hidden="true">‹</span>
+              </span>
+            </button>`;
+        }).join('');
+      }
+
+      function openCreditSheet(id) {
+        if (!customerById(id)) return;
+        creditSheetId = id;
+        renderCreditSheet();
+        const sheet = document.getElementById('creditSheet');
+        sheet.classList.add('open');
+        document.getElementById('creditSheetBackdrop').classList.add('open');
+        sheet.setAttribute('aria-hidden', 'false');
+      }
+      function closeCreditSheet() {
+        creditSheetId = null;
+        const sheet = document.getElementById('creditSheet');
+        if (!sheet) return;
+        sheet.classList.remove('open');
+        document.getElementById('creditSheetBackdrop').classList.remove('open');
+        sheet.setAttribute('aria-hidden', 'true');
+      }
+
+      function renderCreditSheet() {
+        const c = customerById(creditSheetId);
+        if (!c) { closeCreditSheet(); return; }
+        const bal = customerBalance(c.id);
+        document.getElementById('creditSheetTitle').innerHTML = `<bdi dir="auto">${escapeHtml(c.name)}</bdi>`;
+        document.getElementById('creditSheetSub').innerHTML =
+          `<span style="white-space:nowrap;">${escapeHtml(c.phone || 'بدون رقم')}${c.note ? ' · ' + escapeHtml(c.note) : ''}</span><br>` +
+          `<span style="white-space:nowrap;">${(state.sales || []).filter(x => x.customerId === c.id && (x.payment || '') === 'آجل').length} فاتورة · ${(state.payments || []).filter(p => p.customerId === c.id).length} سداد</span>`;
+        const entries = [];
+        (state.sales || []).filter(x => x.customerId === c.id && (x.payment || '') === 'آجل')
+          .forEach(x => entries.push({ kind: 'sale', date: x.date, amount: Number(x.total) || 0, label: x.name, qty: x.qty }));
+        (state.returns || []).filter(x => x.customerId === c.id && (x.payment || '') === 'آجل')
+          .forEach(x => entries.push({ kind: 'return', date: x.date, amount: -(Number(x.total) || 0), label: 'مرتجع: ' + x.name }));
+        (state.payments || []).filter(p => p.customerId === c.id)
+          .forEach(p => entries.push({ kind: 'payment', date: p.date, amount: -(Number(p.amount) || 0), label: 'سداد ' + (p.method || 'كاش') + (p.note ? ' — ' + p.note : '') }));
+        entries.sort((a, b) => new Date(b.date) - new Date(a.date));
+        document.getElementById('creditSheetRows').innerHTML = entries.length ? entries.map(e => `
+          <div class="inv-sheet-row">
+            <span class="inv-sheet-name bidi-text" dir="auto" style="display:flex;flex-direction:column;gap:2px;">
+              <bdi dir="auto">${escapeHtml(e.label)}</bdi>
+              <span style="font-size:10.5px;color:var(--muted);font-weight:700;">${fmtDate(e.date)}${e.qty ? ' · ' + e.qty + ' قطعة' : ''}</span>
+            </span>
+            <b style="font-size:12.5px;white-space:nowrap;color:${e.amount > 0 ? 'var(--red)' : 'var(--green)'};">${e.amount > 0 ? '+' : '−'} ${fmtMoney(Math.abs(e.amount))}</b>
+          </div>`).join('') : '<div class="empty-state">مفيش حركات لسه.</div>';
+        document.getElementById('creditSheetActions').innerHTML = `
+          <button class="btn btn-sm btn-green" data-credit-pay="${escapeHtml(c.id)}" ${bal <= 0 ? 'disabled style="opacity:.4;cursor:not-allowed;"' : ''}>تسجيل سداد</button>
+          <button class="btn btn-sm btn-primary" data-credit-sell="${escapeHtml(c.id)}">بيع بالآجل</button>
+          ${c.phone ? `<button class="btn btn-sm btn-outline" data-credit-wa="${escapeHtml(c.id)}">واتساب</button>` : ''}
+          <button class="btn btn-sm btn-outline" data-credit-edit="${escapeHtml(c.id)}">تعديل</button>
+          <button class="btn btn-sm btn-danger" data-credit-del="${escapeHtml(c.id)}">حذف</button>`;
+        document.getElementById('creditSheetBalance').textContent = fmtMoney(bal);
+      }
+
+      function openCustomerModal(id) {
+        const c = id ? customerById(id) : null;
+        document.getElementById('custId').value = c ? c.id : '';
+        document.getElementById('custName').value = c ? (c.name || '') : '';
+        document.getElementById('custPhone').value = c ? (c.phone || '') : '';
+        document.getElementById('custNote').value = c ? (c.note || '') : '';
+        document.getElementById('custError').style.display = 'none';
+        document.getElementById('customerModalTitle').textContent = c ? 'تعديل زبون' : 'زبون جديد';
+        openModal('customerModal');
+        setTimeout(() => document.getElementById('custName').focus(), 80);
+      }
+
+      function saveCustomer() {
+        const id = document.getElementById('custId').value;
+        const name = document.getElementById('custName').value.trim();
+        const phone = document.getElementById('custPhone').value.replace(/[^\d+]/g, '');
+        const note = document.getElementById('custNote').value.trim();
+        const errEl = document.getElementById('custError');
+        if (!name) { errEl.textContent = 'اكتب اسم الزبون.'; errEl.style.display = 'block'; return; }
+        if (id) {
+          const c = customerById(id);
+          if (c) { c.name = name; c.phone = phone; c.note = note; }
+        } else {
+          const c = { id: newCustomerId(), name, phone, note, createdAt: new Date().toISOString() };
+          state.customers = (state.customers || []).concat([c]);
+        }
+        saveState();
+        renderAll();
+        fillSaleCustomers();
+        closeModal('customerModal');
+        showToast(id ? 'تم تعديل الزبون.' : 'تمت إضافة الزبون.', 'success');
+      }
+
+      function openPaymentModal(customerId) {
+        const c = customerById(customerId);
+        if (!c) return;
+        const bal = customerBalance(c.id);
+        document.getElementById('payCustomerId').value = c.id;
+        document.getElementById('payCustomerInfo').innerHTML = `<bdi dir="auto">${escapeHtml(c.name)}</bdi> — عليه <b>${fmtMoney(bal)}</b>`;
+        document.getElementById('payAmount').value = bal > 0 ? String(bal) : '';
+        document.getElementById('payMethod').value = 'كاش';
+        document.getElementById('payNote').value = '';
+        document.getElementById('payError').style.display = 'none';
+        openModal('paymentModal');
+        setTimeout(() => document.getElementById('payAmount').select(), 80);
+      }
+
+      function savePayment() {
+        const id = document.getElementById('payCustomerId').value;
+        const c = customerById(id);
+        const amount = parseFloat(document.getElementById('payAmount').value);
+        const method = document.getElementById('payMethod').value;
+        const note = document.getElementById('payNote').value.trim();
+        const errEl = document.getElementById('payError');
+        if (!c) { errEl.textContent = 'الزبون مش موجود.'; errEl.style.display = 'block'; return; }
+        if (!(amount > 0)) { errEl.textContent = 'اكتب مبلغ أكبر من صفر.'; errEl.style.display = 'block'; return; }
+        const rec = { id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), customerId: c.id, customerName: c.name, amount: Math.round(amount * 100) / 100, method, note, seller: document.getElementById('saleSeller').value, date: new Date().toISOString() };
+        state.payments = (state.payments || []).concat([rec]);
+        saveState();
+        renderAll();
+        if (creditSheetId === c.id) renderCreditSheet();
+        closeModal('paymentModal');
+        pushAppNotification('payment', 'سداد آجل', `${c.name} دفع ${fmtMoney(rec.amount)}`, 'event_payment_' + rec.id);
+        showToast(`تم تسجيل سداد ${fmtMoney(rec.amount)} من ${c.name}.`, 'success');
+      }
+
+      function setPaymentMethod(m) {
+        paymentMethod = m;
+        document.querySelectorAll('.pay-btn').forEach(b => b.classList.toggle('active', b.dataset.pay === m));
+        const box = document.getElementById('saleCustomerBox');
+        if (box) box.style.display = m === 'آجل' ? 'block' : 'none';
+        if (m === 'آجل') fillSaleCustomers();
+      }
+
+      function fillSaleCustomers() {
+        const sel = document.getElementById('saleCustomer');
+        if (!sel) return;
+        const cur = sel.value;
+        const list = customersList();
+        sel.innerHTML = '<option value="">اختار الزبون...</option>' + list.map(c =>
+          `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}${c.phone ? ' — ' + escapeHtml(c.phone) : ''}${customerBalance(c.id) > 0 ? ' (' + fmtMoney(customerBalance(c.id)) + ')' : ''}</option>`).join('');
+        sel.value = list.some(c => c.id === cur) ? cur : (pendingCreditCustomer && list.some(c => c.id === pendingCreditCustomer) ? pendingCreditCustomer : '');
+      }
+
+      function whatsappReminder(id) {
+        const c = customerById(id);
+        if (!c) return;
+        const bal = customerBalance(c.id);
+        const digits = String(c.phone || '').replace(/\D/g, '');
+        if (!digits) { showToast('الزبون ملوش رقم موبايل.', 'error'); return; }
+        const intl = digits.startsWith('20') ? digits : digits.startsWith('0') ? '2' + digits : '20' + digits;
+        const shop = (document.getElementById('headerShopTitle') || {}).textContent || 'ملك الاسكرينات';
+        const msg = `أهلاً ${c.name}، عليك ${fmtMoney(bal)} عند ${shop}. شكراً لتعاملك معانا.`;
+        window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank');
       }
 
       function renderDashboard() {
@@ -4037,6 +5302,90 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         b.textContent = `الفاتورة: ${fmtMoney(t.netTotal)} (${t.totalQty} قطعة)`;
         b.classList.toggle('show', basket.length > 0 && document.getElementById('tab-pos').classList.contains('active'));
       }
+      // ===== v81: تعديل جماعي (سعر أو كمية لمجموعة أصناف مرة واحدة) =====
+      let bulkSelected = new Set();
+
+      function renderBulkList() {
+        const box = document.getElementById('bulkList');
+        if (!box) return;
+        const cat = document.getElementById('bulkCat').value || 'all';
+        const list = state.products.filter(p => cat === 'all' || p.category === cat);
+        if (!list.length) { box.innerHTML = '<div class="empty-state">مفيش أصناف.</div>'; return; }
+        box.innerHTML = list.map(p => `
+          <label style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border);font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" data-bulk-item="${escapeHtml(p.id)}" ${bulkSelected.has(p.id) ? 'checked' : ''} style="width:18px;height:18px;flex:0 0 auto;" />
+            <span class="bidi-text" dir="auto" style="flex:1 1 auto;min-width:0;font-weight:700;"><bdi dir="auto">${escapeHtml(p.name)}</bdi></span>
+            <span style="color:var(--muted);font-weight:700;white-space:nowrap;direction:ltr;">${fmtMoney(p.sale)}</span>
+            <span class="badge ${Number(p.qty) === 0 ? 'badge-red' : Number(p.qty) <= Number(p.minQty) ? 'badge-amber' : 'badge-green'}" style="white-space:nowrap;">${Number(p.qty) || 0}</span>
+          </label>`).join('');
+      }
+
+      function openBulkModal() {
+        bulkSelected = new Set();
+        const sel = document.getElementById('bulkCat');
+        const cur = sel.value || 'all';
+        sel.innerHTML = '<option value="all">كل الأقسام</option>' + CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.value = cur;
+        ['bulkSaleVal', 'bulkCostVal', 'bulkQtyVal'].forEach(id => { document.getElementById(id).value = ''; });
+        ['bulkSaleMode', 'bulkCostMode', 'bulkQtyMode'].forEach(id => { document.getElementById(id).value = 'delta'; });
+        renderBulkList();
+        openModal('bulkModal');
+      }
+
+      // تحدد كمية الصنف بالظبط: الزيادة بتتضاف لأول موديل، والنقص بيتوزع على الموديلات
+      // بالترتيب عشان ما ينزلش أي موديل تحت الصفر والصنف يوصل للرقم المطلوب فعلاً.
+      function setProductQtyTo(p, target) {
+        const wanted = Math.max(0, Math.round(Number(target) || 0));
+        const models = vList(p);
+        if (!models.length) { p.qty = wanted; return; }
+        let diff = wanted - (Number(p.qty) || 0);
+        if (diff > 0) {
+          const first = models[0].id;
+          p.variants[first].qty = (Number(p.variants[first].qty) || 0) + diff;
+        } else if (diff < 0) {
+          let need = -diff;
+          for (const m of models) {
+            if (need <= 0) break;
+            const take = Math.min(need, Number(m.qty) || 0);
+            if (take > 0) { p.variants[m.id].qty = (Number(p.variants[m.id].qty) || 0) - take; need -= take; }
+          }
+        }
+        sumV(p);
+      }
+
+      function applyBulk() {
+        const ids = Array.from(bulkSelected);
+        if (!ids.length) { showToast('اختار صنف واحد على الأقل.', 'error'); return; }
+        const num = (id) => { const v = document.getElementById(id).value; return v === '' ? null : parseFloat(v); };
+        const saleVal = num('bulkSaleVal'), costVal = num('bulkCostVal'), qtyVal = num('bulkQtyVal');
+        if (saleVal === null && costVal === null && qtyVal === null) { showToast('اكتب قيمة في خانة واحدة على الأقل.', 'error'); return; }
+        const saleMode = document.getElementById('bulkSaleMode').value;
+        const costMode = document.getElementById('bulkCostMode').value;
+        const qtyMode = document.getElementById('bulkQtyMode').value;
+        let n = 0;
+        ids.forEach(id => {
+          const p = state.products.find(x => x.id === id);
+          if (!p) return;
+          if (saleVal !== null && !isNaN(saleVal)) {
+            const v = saleMode === 'set' ? saleVal : (Number(p.sale) || 0) + saleVal;
+            p.sale = Math.max(0, Math.round(v * 100) / 100);
+          }
+          if (costVal !== null && !isNaN(costVal)) {
+            const v = costMode === 'set' ? costVal : (Number(p.wholesale) || 0) + costVal;
+            p.wholesale = Math.max(0, Math.round(v * 100) / 100);
+          }
+          if (qtyVal !== null && !isNaN(qtyVal)) {
+            const target = qtyMode === 'set' ? Math.round(qtyVal) : (Number(p.qty) || 0) + Math.round(qtyVal);
+            setProductQtyTo(p, target);
+          }
+          n++;
+        });
+        saveState();
+        renderAll();
+        closeModal('bulkModal');
+        showToast(`تم تعديل ${n} صنف.`, 'success');
+      }
+
       function renderInventory() {
         const catSelect = document.getElementById('invCategory');
         const curCat = catSelect.value || 'all';
@@ -4226,8 +5575,17 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         });
       }
 
+      // v79: الباسورد ما يخرجش في أي ملف نسخة ولا في كود المزامنة
+      function exportPayload() {
+        const copy = clone(state);
+        delete copy.inventoryPin;
+        copy.app = 'king-of-screens';
+        copy.exportVersion = 2;
+        copy.exportedAt = new Date().toISOString();
+        return copy;
+      }
       function backupNow() {
-        downloadFile(JSON.stringify(state), `king_of_screens_backup_${getLocalDayKey()}.json`, 'application/json');
+        downloadFile(JSON.stringify(exportPayload()), `king_of_screens_backup_${getLocalDayKey()}.json`, 'application/json');
         try { localStorage.setItem('kos_last_backup', String(Date.now())); } catch (e) {}
       }
       function autoBackup() {
@@ -5241,6 +6599,12 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           return;
         }
 
+        const creditCustomer = paymentMethod === 'آجل' ? customerById((document.getElementById('saleCustomer') || {}).value) : null;
+        if (paymentMethod === 'آجل' && !creditCustomer) {
+          showToast('اختار الزبون الأول عشان البيع بالآجل.', 'error');
+          return;
+        }
+
         const t = calcBasketTotals();
         const nowIso = new Date().toISOString();
         const invoiceId = makeInvoiceId();
@@ -5253,16 +6617,18 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           const itemSub = item.salePrice * item.qty;
           const itemShareDiscount = t.subTotal > 0 ? (itemSub / t.subTotal) * t.discountAmt : 0;
           const itemNetTotal = Math.round((itemSub - itemShareDiscount) * 100) / 100;
-          const itemProfit = Math.round((itemNetTotal - item.wholesale * item.qty) * 100) / 100;
+          const unitCost = saleUnitCost(p, item.vid);
+          const itemProfit = Math.round((itemNetTotal - unitCost * item.qty) * 100) / 100;
           const saleRecord = {
             id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
             productId: p.id, name: item.name, qty: item.qty,
             ...(item.vid ? { variantId: item.vid } : {}),
-            wholesale: item.wholesale, salePrice: item.salePrice,
+            wholesale: item.wholesale, cost: unitCost, salePrice: item.salePrice,
             listPrice: Number(p.sale) || 0, priceOverride: item.salePrice < (Number(p.sale) || 0),
             discount: Math.round(itemShareDiscount * 100) / 100,
             total: itemNetTotal, profit: itemProfit,
-            payment: paymentMethod, seller: document.getElementById('saleSeller').value, invoiceId, invoiceNo, date: nowIso
+            payment: paymentMethod, seller: document.getElementById('saleSeller').value, invoiceId, invoiceNo, date: nowIso,
+            ...(creditCustomer ? { customerId: creditCustomer.id, customerName: creditCustomer.name, customerPhone: creditCustomer.phone || '' } : {})
           };
           state.sales.unshift(saleRecord);
           createdSales.push(saleRecord);
@@ -5273,7 +6639,8 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         saveState();
         renderAll();
         pushAppNotification('sale','مبيعة جديدة',`${createdSales.length} صنف • ${fmtMoney(t.netTotal)} • ${paymentMethod}`,'event_sale_' + createdSales.map(x=>x.id).join('_'));
-        showToast(`تم البيع (${fmtMoney(t.netTotal)} - ${paymentMethod})`, 'success');
+        showToast(`تم البيع (${fmtMoney(t.netTotal)} - ${paymentMethod}${creditCustomer ? ' - ' + creditCustomer.name : ''})`, 'success');
+        if (creditCustomer) { renderCredit(); fillSaleCustomers(); }
       }
 
       function quickSellOne(id, vid) {
@@ -5327,32 +6694,118 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         showToast('تم تعديل السعر.', 'success');
       }
 
-      function refundSale(saleId) {
+      // v83: مرتجع جزئي — ترجّع جزء من كمية السطر، والباقي يفضل في الفاتورة
+      function refundSale(saleId, returnQty, note) {
         const idx = state.sales.findIndex(x => x.id === saleId);
         if (idx === -1) return;
         const s = state.sales[idx];
-        askConfirm('تأكيد المرتجع', `هيتم إلغاء بيع "${s.name} × ${s.qty}" وإرجاع الكمية للمخزن. متأكد؟`, () => {
-          if (!state.sales.some(x => x.id === saleId)) return;
-          const p = state.products.find(x => x.id === s.productId);
+        const fullQty = Math.max(1, Number(s.qty) || 1);
+        const q = Math.min(fullQty, Math.max(1, Math.round(Number(returnQty) || fullQty)));
+        const isFull = q >= fullQty;
+        const share = q / fullQty;
+        const refundTotal = isFull ? (Number(s.total) || 0) : Math.round((Number(s.total) || 0) * share * 100) / 100;
+        const refundProfit = isFull ? (Number(s.profit) || 0) : Math.round((Number(s.profit) || 0) * share * 100) / 100;
+        const label = isFull ? `إرجاع "${s.name}" بالكامل (${q} قطعة)` : `إرجاع ${q} من ${fullQty} قطعة من "${s.name}"`;
+        askConfirm('تأكيد المرتجع', `${label} وإرجاعها للمخزن بمبلغ ${fmtMoney(refundTotal)}. متأكد؟`, () => {
+          const cur = state.sales.find(x => x.id === saleId);
+          if (!cur) return;
+          const p = state.products.find(x => x.id === cur.productId);
           if (p) {
-            let vid = s.variantId;
+            let vid = cur.variantId;
             // الصنف اتغير بعد البيعة: رجّع القطعة في موديل ظاهر بدل ما تضيع
             if ((vid && hasV(p) && !p.variants[vid]) || (!vid && hasV(p))) {
               vid = vid || newVid();
-              p.variants = { ...p.variants, [vid]: { name: 'مرتجع: ' + s.name, qty: 0, n: vList(p).length } };
+              p.variants = { ...p.variants, [vid]: { name: 'مرتجع: ' + cur.name, qty: 0, n: vList(p).length } };
             }
-            changeStock(p, vid, Number(s.qty));
+            changeStock(p, vid, q);
           }
-          const i = state.sales.findIndex(x => x.id === saleId);
-          if (i === -1) return;
-          state.sales.splice(i, 1);
-          const returnRecord = { id: 'r_' + s.id, name: s.name, qty: s.qty, total: s.total, payment: s.payment || 'كاش', saleDate: s.date, invoiceNo: s.invoiceNo || 0, date: new Date().toISOString() };
+          const returnRecord = {
+            id: 'r_' + cur.id + '_' + Date.now().toString(36), name: cur.name, qty: q, total: refundTotal,
+            profit: refundProfit, payment: cur.payment || 'كاش', saleDate: cur.date, invoiceNo: cur.invoiceNo || 0,
+            date: new Date().toISOString(), partial: !isFull, note: note || '',
+            ...(cur.customerId ? { customerId: cur.customerId, customerName: cur.customerName || '' } : {})
+          };
           (state.returns = state.returns || []).unshift(returnRecord);
+          if (isFull) {
+            state.sales = state.sales.filter(x => x.id !== saleId);
+          } else {
+            cur.qty = fullQty - q;
+            cur.total = Math.round(((Number(cur.total) || 0) - refundTotal) * 100) / 100;
+            cur.profit = Math.round(((Number(cur.profit) || 0) - refundProfit) * 100) / 100;
+          }
           saveState();
           renderAll();
-          pushAppNotification('return','مرتجع جديد',`${s.name} × ${s.qty} • ${fmtMoney(s.total)}`,'event_return_' + returnRecord.id);
-          showToast('تم المرتجع وإرجاع الكمية للمخزن.', 'success');
+          pushAppNotification('return','مرتجع جديد',`${cur.name} × ${q} • ${fmtMoney(refundTotal)}`,'event_return_' + returnRecord.id);
+          showToast(isFull ? 'تم المرتجع وإرجاع الكمية للمخزن.' : `تم إرجاع ${q} قطعة، والباقي فضل في الفاتورة.`, 'success');
         });
+      }
+
+      // نافذة تحديد كمية المرتجع
+      let returnTargetSale = null;
+      function openReturnQty(saleId) {
+        const s = state.sales.find(x => x.id === saleId);
+        if (!s) return;
+        returnTargetSale = saleId;
+        document.getElementById('retQtyInfo').innerHTML = `<bdi dir="auto">${escapeHtml(s.name)}</bdi><br><span style="font-size:12px;color:var(--muted);">الكمية في الفاتورة: ${s.qty} · الإجمالي ${fmtMoney(s.total)}${s.customerName ? ' · آجل: ' + escapeHtml(s.customerName) : ''}</span>`;
+        const inp = document.getElementById('retQtyInput');
+        inp.value = String(s.qty);
+        inp.max = String(s.qty);
+        document.getElementById('retNote').value = '';
+        document.getElementById('retError').style.display = 'none';
+        openModal('returnQtyModal');
+        setTimeout(() => inp.select(), 80);
+      }
+
+      // ===== v83: الجرد =====
+      let stocktakeRows = [];
+      function openStocktake() {
+        stocktakeRows = [];
+        const sel = document.getElementById('stkCat');
+        const cur = sel.value || 'all';
+        sel.innerHTML = '<option value="all">كل الأقسام</option>' + CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.value = cur;
+        document.getElementById('stkReason').value = 'فقد / مش موجود';
+        document.getElementById('stkNote').value = '';
+        renderStocktakeList();
+        openModal('stocktakeModal');
+      }
+      function renderStocktakeList() {
+        const box = document.getElementById('stkList');
+        const cat = document.getElementById('stkCat').value || 'all';
+        const list = state.products.filter(p => cat === 'all' || p.category === cat);
+        box.innerHTML = list.length ? list.map(p => `
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border);">
+            <span class="bidi-text" dir="auto" style="flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:700;"><bdi dir="auto">${escapeHtml(p.name)}</bdi></span>
+            <span class="badge badge-gray" style="white-space:nowrap;">${Number(p.qty) || 0}</span>
+            <input type="number" class="input" data-stk-count="${escapeHtml(p.id)}" min="0" step="1" placeholder="العد" style="width:74px;flex:0 0 auto;" />
+          </div>`).join('') : '<div class="empty-state">مفيش أصناف.</div>';
+      }
+      function saveStocktake() {
+        const reason = document.getElementById('stkReason').value;
+        const note = document.getElementById('stkNote').value.trim();
+        const inputs = Array.from(document.querySelectorAll('[data-stk-count]'));
+        const changes = [];
+        inputs.forEach(inp => {
+          if (inp.value === '') return;
+          const p = state.products.find(x => x.id === inp.dataset.stkCount);
+          if (!p) return;
+          const counted = Math.max(0, Math.round(Number(inp.value) || 0));
+          const before = Number(p.qty) || 0;
+          if (counted === before) return;
+          changes.push({ p, before, counted });
+        });
+        if (!changes.length) { showToast('مفيش فروق في العد.', 'error'); return; }
+        const date = new Date().toISOString();
+        const records = changes.map(({ p, before, counted }) => {
+          setProductQtyTo(p, counted);
+          return { id: 'stk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), productId: p.id, name: p.name, before, after: counted, diff: counted - before, reason, note, date };
+        });
+        state.stocktakes = (state.stocktakes || []).concat(records);
+        saveState();
+        renderAll();
+        closeModal('stocktakeModal');
+        const totalDiff = records.reduce((t, r) => t + r.diff, 0);
+        showToast(`تم الجرد: ${records.length} صنف اتظبط، صافي الفرق ${totalDiff} قطعة.`, 'success');
       }
 
       function addExpense() {
@@ -5413,24 +6866,77 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         showToast('تم تصدير المبيعات CSV.', 'success');
       }
 
-      function applyImportedJson(text) {
-        const parsed = JSON.parse(text);
-        if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.sales)) {
-          state = {
-            products: parsed.products,
-            sales: parsed.sales,
-            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastages: Array.isArray(parsed.wastages) ? parsed.wastages : [],
-                shortages: Array.isArray(parsed.shortages) ? parsed.shortages : [], shortageHistory: Array.isArray(parsed.shortageHistory) ? parsed.shortageHistory : [],
-            isDemo: false,
-            inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : (state.inventoryPin || '1234')
-          };
-          basket = [];
-          saveState();
-          renderAll();
-          showToast('تم استرجاع كل البيانات بنجاح.', 'success');
-          return true;
+      // v79: الاسترجاع بيعرض الأول إيه اللي هيتشال وإيه اللي هيتحط، وبعدها تأكيد
+      let pendingImport = null;
+
+      function importDateRange(parsed) {
+        const times = [];
+        ['sales', 'expenses', 'returns', 'closings', 'wastages'].forEach(k => (parsed[k] || []).forEach(x => {
+          if (x && x.date) { const t = new Date(x.date).getTime(); if (!isNaN(t)) times.push(t); }
+        }));
+        times.sort((a, b) => a - b);
+        if (!times.length) return 'مفيش تواريخ';
+        const f = (t) => new Date(t).toLocaleDateString('ar-EG');
+        const a = f(times[0]), b = f(times[times.length - 1]);
+        return a === b ? a : a + ' إلى ' + b;
+      }
+
+      function requestImport(text, label) {
+        let parsed;
+        try { parsed = JSON.parse(text); }
+        catch (e) { showToast('الملف أو الكود مش صالح — اتأكد إنك نسخته بالكامل.', 'error'); return false; }
+        if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.sales)) {
+          showToast('البيانات مش صالحة (مفيش أصناف أو مبيعات).', 'error');
+          return false;
         }
-        return false;
+        const row = (name, val) => `<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding:6px 0;font-size:12.5px;"><span>${name}</span><b>${val}</b></div>`;
+        document.getElementById('importPreviewBody').innerHTML =
+          `<p style="font-size:12.5px;line-height:1.9;margin-bottom:8px;">دي مراجعة قبل الاسترجاع. لو أكدت، بيانات ${escapeHtml(label)} هتحل محل كل اللي على الجهاز دلوقتي، والتغيير هيترفع للسحابة.</p>` +
+          `<h4 style="margin:10px 0 2px;">اللي جاي في ${escapeHtml(label)}</h4>` +
+          row('أصناف', Number(parsed.products.length)) +
+          row('مبيعات', Number(parsed.sales.length)) +
+          row('مصروفات', (parsed.expenses || []).length) +
+          row('مرتجعات', (parsed.returns || []).length) +
+          row('تقفيلات', (parsed.closings || []).length) +
+          row('هالك', (parsed.wastages || []).length) +
+          row('زباين آجل', (parsed.customers || []).length) +
+          row('مدفوعات آجل', (parsed.payments || []).length) +
+          row('موردين', (parsed.suppliers || []).length) +
+          row('فواتير شراء', (parsed.purchases || []).length) +
+          row('الفترة', escapeHtml(importDateRange(parsed))) +
+          `<h4 style="margin:12px 0 2px;">اللي عندك دلوقتي (هيتشال)</h4>` +
+          row('أصناف', state.products.length) +
+          row('مبيعات', state.sales.length) +
+          row('مصروفات', state.expenses.length) +
+          `<p style="font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.8;">باسورد المخزن مش موجود في الملف ومش هيتغير.</p>`;
+        pendingImport = parsed;
+        openModal('importPreviewModal');
+        return true;
+      }
+
+      function applyImportedJson(parsed) {
+        if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.sales)) return false;
+        state = {
+          products: parsed.products,
+          sales: parsed.sales,
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastages: Array.isArray(parsed.wastages) ? parsed.wastages : [],
+          shortages: Array.isArray(parsed.shortages) ? parsed.shortages : [], shortageHistory: Array.isArray(parsed.shortageHistory) ? parsed.shortageHistory : [],
+          customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+          payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+          suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [],
+          purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
+          supplierPayments: Array.isArray(parsed.supplierPayments) ? parsed.supplierPayments : [],
+          stocktakes: Array.isArray(parsed.stocktakes) ? parsed.stocktakes : [],
+          sellerPin: state.sellerPin || '',
+          isDemo: false,
+          // v79: الباسورد ما بيتغيرش من ملف أو كود جاي من برة
+          inventoryPin: state.inventoryPin || DEFAULT_PIN_RECORD
+        };
+        basket = [];
+        saveState();
+        renderAll();
+        showToast('تم استرجاع كل البيانات بنجاح.', 'success');
+        return true;
       }
 
       // Events
@@ -5450,6 +6956,25 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
         if (target.dataset.goTab) switchTab(target.dataset.goTab);
         if ('invSheetClose' in target.dataset) closeInvSheet();
+        if ('creditClose' in target.dataset) closeCreditSheet();
+        if (target.dataset.creditOpen) openCreditSheet(target.dataset.creditOpen);
+        if (target.dataset.supOpen) openSupplierPayModal(target.dataset.supOpen);
+        if (target.dataset.creditPay) openPaymentModal(target.dataset.creditPay);
+        if (target.dataset.creditEdit) { const cid = target.dataset.creditEdit; closeCreditSheet(); openCustomerModal(cid); }
+        if (target.dataset.creditWa) whatsappReminder(target.dataset.creditWa);
+        if (target.dataset.creditSell) { pendingCreditCustomer = target.dataset.creditSell; closeCreditSheet(); switchTab('pos'); setPaymentMethod('آجل'); fillSaleCustomers(); }
+        if (target.dataset.creditDel) {
+          const cid = target.dataset.creditDel;
+          const c = customerById(cid);
+          if (!c) return;
+          const bal = customerBalance(cid);
+          closeCreditSheet();
+          askConfirm('حذف زبون', `متأكد إنك عاوز تحذف "${c.name}"؟` + (bal > 0 ? ` عليه ${fmtMoney(bal)} وده هيضيع من الحساب.` : ' مفيش عليه فلوس.'), () => {
+            state.customers = (state.customers || []).filter(x => x.id !== cid);
+            saveState(); renderAll(); fillSaleCustomers();
+            showToast('تم حذف الزبون.', 'success');
+          });
+        }
         if (target.dataset.openItem) openInvSheet(target.dataset.openItem);
         if (target.dataset.invInc || target.dataset.invDec) {
           const pid = target.dataset.invInc || target.dataset.invDec;
@@ -5468,10 +6993,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (target.closest('#invSheet') && (target.dataset.printBc || target.dataset.quickSell || target.dataset.restock || target.dataset.editProd || target.dataset.delProd)) closeInvSheet();
         if (target.dataset.close) closeModal(target.dataset.close);
         if (target.dataset.posCat) { posCategory = target.dataset.posCat; renderPos(); }
-        if (target.dataset.pay) {
-          paymentMethod = target.dataset.pay;
-          document.querySelectorAll('.pay-btn').forEach(b => b.classList.toggle('active', b.dataset.pay === paymentMethod));
-        }
+        if (target.dataset.pay) setPaymentMethod(target.dataset.pay);
         if (target.dataset.addBasket) addToBasket(target.dataset.addBasket);
         if (target.dataset.pick) {
           const { pid, pick, mode } = target.dataset;
@@ -5568,8 +7090,62 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       document.getElementById('discountType').addEventListener('change', renderBasket);
 
       document.getElementById('posSearch').addEventListener('input', renderPos);
+      document.getElementById('btnAddSupplier').addEventListener('click', () => openSupplierModal());
+      document.getElementById('btnSaveSupplier').addEventListener('click', saveSupplier);
+      document.getElementById('btnQuickAddSupplier').addEventListener('click', () => openSupplierModal());
+      document.getElementById('btnAddPurchase').addEventListener('click', openPurchaseModal);
+      document.getElementById('btnAddPurLine').addEventListener('click', () => { purchaseLines.push({ productId: '', qty: 1, cost: '' }); renderPurchaseLines(); });
+      document.getElementById('btnPurPaidAll').addEventListener('click', () => { document.getElementById('purPaid').value = String(recalcPurchaseTotal()); });
+      document.getElementById('btnSavePurchase').addEventListener('click', savePurchase);
+      document.getElementById('btnSaveSupplierPay').addEventListener('click', saveSupplierPay);
+      document.getElementById('purLines').addEventListener('input', (e) => {
+        const t = e.target;
+        if (t.dataset.purQty !== undefined) purchaseLines[Number(t.dataset.purQty)].qty = t.value;
+        if (t.dataset.purCost !== undefined) purchaseLines[Number(t.dataset.purCost)].cost = t.value;
+        recalcPurchaseTotal();
+      });
+      document.getElementById('purLines').addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.dataset.purProd !== undefined) {
+          const i = Number(t.dataset.purProd);
+          purchaseLines[i].productId = t.value;
+          const p = state.products.find(x => x.id === t.value);
+          if (p && !purchaseLines[i].cost) {
+            const real = avgCostOf(p.id, null);
+            purchaseLines[i].cost = real !== null ? String(real) : String(Number(p.wholesale) || '');
+            renderPurchaseLines();
+          }
+        }
+      });
+      document.getElementById('purLines').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pur-rm]');
+        if (!b) return;
+        purchaseLines.splice(Number(b.dataset.purRm), 1);
+        if (!purchaseLines.length) purchaseLines.push({ productId: '', qty: 1, cost: '' });
+        renderPurchaseLines();
+      });
+      document.getElementById('btnBulkEdit').addEventListener('click', openBulkModal);
+      document.getElementById('btnApplyBulk').addEventListener('click', applyBulk);
+      document.getElementById('bulkCat').addEventListener('change', renderBulkList);
+      document.getElementById('btnBulkAll').addEventListener('click', () => {
+        const cat = document.getElementById('bulkCat').value || 'all';
+        state.products.filter(p => cat === 'all' || p.category === cat).forEach(p => bulkSelected.add(p.id));
+        renderBulkList();
+      });
+      document.getElementById('btnBulkNone').addEventListener('click', () => { bulkSelected.clear(); renderBulkList(); });
+      document.getElementById('bulkList').addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-bulk-item]');
+        if (!cb) return;
+        if (cb.checked) bulkSelected.add(cb.dataset.bulkItem); else bulkSelected.delete(cb.dataset.bulkItem);
+      });
+      document.getElementById('creditSheetBackdrop').addEventListener('click', closeCreditSheet);
+      document.getElementById('creditSearch').addEventListener('input', renderCredit);
+      document.getElementById('btnAddCustomer').addEventListener('click', () => openCustomerModal());
+      document.getElementById('btnQuickAddCustomer').addEventListener('click', () => openCustomerModal());
+      document.getElementById('btnSaveCustomer').addEventListener('click', saveCustomer);
+      document.getElementById('btnSavePayment').addEventListener('click', savePayment);
       document.getElementById('invSheetBackdrop').addEventListener('click', closeInvSheet);
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && invSheetPid) closeInvSheet(); });
+      document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (creditSheetId) closeCreditSheet(); else if (invSheetPid) closeInvSheet(); });
       document.getElementById('invSearch').addEventListener('input', renderInventory);
       document.getElementById('invCategory').addEventListener('change', renderInventory);
       document.getElementById('invStockFilter').addEventListener('change', renderInventory);
@@ -5663,7 +7239,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
       document.getElementById('btnClearDemo').addEventListener('click', () => {
         askConfirm('البدء على نظافة', 'هيتم مسح الأصناف التجريبية عشان تدخل بضاعتك الحقيقية. متأكد؟', () => {
-          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
+          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], customers: [], payments: [], suppliers: [], purchases: [], supplierPayments: [], stocktakes: [], sellerPin: '', isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم مسح البيانات التجريبية، ضيف بضاعتك دلوقتي.', 'success');
         });
@@ -5681,7 +7257,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            if (!applyImportedJson(reader.result)) showToast('الملف غير صالح.', 'error');
+            if (!requestImport(reader.result, 'الملف')) showToast('الملف غير صالح.', 'error');
           } catch (err) { showToast('تعذّر قراءة الملف.', 'error'); }
           e.target.value = '';
         };
@@ -5689,7 +7265,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       });
 
       document.getElementById('btnCopySync').addEventListener('click', () => {
-        const text = JSON.stringify(state);
+        const text = JSON.stringify(exportPayload());
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => showToast('تم نسخ كود المزامنة! ابعته لنفسك على واتساب.', 'success'))
             .catch(() => fallbackCopy(text));
@@ -5711,9 +7287,23 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
       document.getElementById('btnApplyPasteSync').addEventListener('click', () => {
         try {
-          if (applyImportedJson(document.getElementById('pasteSyncInput').value.trim())) closeModal('pasteSyncModal');
+          if (requestImport(document.getElementById('pasteSyncInput').value.trim(), 'الكود')) closeModal('pasteSyncModal');
           else showToast('الكود غير صالح.', 'error');
         } catch (err) { showToast('الكود فيه خطأ، اتأكد إنك نسخته بالكامل.', 'error'); }
+      });
+
+      document.getElementById('btnConfirmImport').addEventListener('click', () => {
+        const parsed = pendingImport;
+        pendingImport = null;
+        closeModal('importPreviewModal');
+        if (!parsed || !applyImportedJson(parsed)) showToast('الاسترجاع فشل.', 'error');
+      });
+
+      document.getElementById('btnCheckSync').addEventListener('click', runSyncCheck);
+      document.getElementById('syncStatusText').addEventListener('click', () => {
+        if (pendingOp && !pendingOp.inFlight) { showToast('بحاول أرفع التغييرات تاني...', 'error'); retryFlush(); }
+        else if (dirtySince) showToast('التغييرات محفوظة على الجهاز وبتترفع للسحابة.', 'error');
+        else showToast('المزامنة تمام.', 'success');
       });
 
       document.getElementById('btnExportInvCsv').addEventListener('click', exportInventoryCsv);
@@ -5724,7 +7314,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         requireInventoryAccess(() => askConfirm('تصفير البرنامج بالكامل', 'هيتم تنزيل نسخة احتياطية، وبعدها مسح كل الأصناف والمبيعات والمصروفات نهائياً. متأكد؟', () => {
           backupNow();
           if ((prompt('للتأكيد اكتب كلمة: مسح') || '').trim() !== 'مسح') { showToast('متمسحش حاجة.', 'error'); return; }
-          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], isDemo: false };
+          state = { products: [], sales: [], expenses: [], returns: [], closings: [], wastages: [], shortages: [], shortageHistory: [], customers: [], payments: [], suppliers: [], purchases: [], supplierPayments: [], stocktakes: [], sellerPin: '', isDemo: false };
           basket = []; saveState(); renderAll();
           showToast('تم تصفير البرنامج.', 'success');
         }));
@@ -5764,12 +7354,20 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           oldKeysPending = !!saved.state;
         }
         loadState(saved.state);
+        ensurePinHashed();
         base = saved.base || clone(state);
+        if (saved.pending && saved.pending.sent) {
+          pendingOp = { id: saved.pending.id, sent: saved.pending.sent, seq: saved.pending.seq || 0, at: saved.pending.at || Date.now(), inFlight: false, error: 'لسه ما اترفعتش من المرة اللي فاتت' };
+          dirtySince = saved.pending.at || Date.now();
+        }
         storeLocal();
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
         if (migrateMinQty()) saveState();
         renderAll();
         document.body.inert = false;
+        applyRole();
+        renderSellerPinState();
+        if (state.sellerPin && !sellerMode) setTimeout(openRoleGate, 900);
         window.startSync = initCloudSync;
         setSyncStatus('#f59e0b', 'بيحمّل المزامنة...');
         if (window.firebase) initCloudSync();
@@ -5781,8 +7379,41 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       });
       document.getElementById('returnList').addEventListener('click', (e) => {
         const b = e.target.closest('[data-return-sale]');
-        if (b) { closeModal('returnModal'); refundSale(b.dataset.returnSale); }
+        if (b) { const id = b.dataset.returnSale; closeModal('returnModal'); openReturnQty(id); }
       });
+
+      document.getElementById('btnConfirmReturnQty').addEventListener('click', () => {
+        const s = state.sales.find(x => x.id === returnTargetSale);
+        const errEl = document.getElementById('retError');
+        if (!s) { errEl.textContent = 'البيعة مش موجودة.'; errEl.style.display = 'block'; return; }
+        const q = Math.round(Number(document.getElementById('retQtyInput').value) || 0);
+        if (!(q >= 1) || q > Number(s.qty)) { errEl.textContent = `اكتب كمية من 1 لـ ${s.qty}.`; errEl.style.display = 'block'; return; }
+        const note = document.getElementById('retNote').value.trim();
+        const id = returnTargetSale;
+        closeModal('returnQtyModal');
+        refundSale(id, q, note);
+      });
+
+      document.getElementById('btnReportImage').addEventListener('click', () => shareReport('today'));
+      document.getElementById('btnReportImageMonth').addEventListener('click', () => shareReport('month'));
+      document.getElementById('btnSaveSellerPin').addEventListener('click', () => {
+        const v = document.getElementById('sellerPinInput').value.trim();
+        if (v.length < 4) { showToast('باسورد البائع لازم 4 خانات على الأقل.', 'error'); return; }
+        state.sellerPin = makePinRecord(v);
+        saveState();
+        document.getElementById('sellerPinInput').value = '';
+        renderSellerPinState();
+        showToast('تم حفظ باسورد البائع.', 'success');
+      });
+      document.getElementById('btnClearSellerPin').addEventListener('click', () => {
+        state.sellerPin = '';
+        saveState();
+        renderSellerPinState();
+        showToast('تم إلغاء وضع البائع.', 'success');
+      });
+      document.getElementById('btnStocktake').addEventListener('click', openStocktake);
+      document.getElementById('stkCat').addEventListener('change', renderStocktakeList);
+      document.getElementById('btnSaveStocktake').addEventListener('click', saveStocktake);
       document.getElementById('btnClose').addEventListener('click', () => {
         document.getElementById('closeCounted').value = '';
         document.getElementById('closeFloat').value = todayDay() ? todayDay().amount : '';
@@ -5796,11 +7427,12 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const todaySales = inShift(state.sales);
         const todayExpenses = inShift(state.expenses);
         const cashSales = sum(todaySales.filter(x => (x.payment || 'كاش') === 'كاش'), 'total');
+        const cashPayments = cashFromPayments(inShift(state.payments || []));
         const cashExpenses = sum(todayExpenses, 'amount');
         // فلوس مرتجع النهارده لبيعة من يوم قديم خرجت من الدرج
         const start = shiftStart();
         const oldCashReturns = sum(inShift(state.returns).filter(x => new Date(x.saleDate) < start && (x.payment || 'كاش') === 'كاش'), 'total');
-        const expected = cashSales - cashExpenses - oldCashReturns;
+        const expected = cashSales + cashPayments - cashExpenses - oldCashReturns;
         const diff = Math.round((counted - float - expected) * 100) / 100;
         (state.closings = state.closings || []).unshift({
           id: 'c_' + Date.now(), date: new Date().toISOString(), counted, float, expected, diff,

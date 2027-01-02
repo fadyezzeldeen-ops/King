@@ -7656,18 +7656,47 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       document.querySelectorAll('.modal-backdrop').forEach(bd => {
         bd.addEventListener('click', (e) => { if (e.target === bd) closeModal(bd.id); });
       });
-      // v96: Escape بيقفل النوافذ المفتوحة بس (آخر واحدة اتفتحت الأول)،
-      // وعمره ما يمسح الفاتورة ولا يشيل منها سطر. التفريغ بس من زرار «تفريغ» وبعد تأكيد.
+      // v98: Escape = «ارجع خطوة لورا» بالترتيب ده:
+      // 1) نافذة مفتوحة → يقفلها.  2) خانة عليها فوكس → يشيل الفوكس بس (عمره ما يشيل سطر وهو بيكتب).
+      // 3) فاتورة فيها أكتر من سطر → يشيل آخر سطر اتضاف من غير تأكيد.
+      // 4) سطر واحد بس → يسأل قبل ما يفرّغ.  5) فاتورة فاضية → مفيش حاجة.
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
+        // 1) أي نافذة أو شيت مفتوح: اقفله وخلاص
+        const opsSheet = document.getElementById('opsSheet');
         const open = [...document.querySelectorAll('.modal-backdrop.open')];
         if (open.length) {
           e.preventDefault();
           closeModal(open[open.length - 1].id);
           return;
         }
+        if (opsSheet && !opsSheet.hidden) return;   // شيت العمليات بيقفل نفسه
         if (creditSheetId) { closeCreditSheet(); return; }
         if (invSheetPid) { closeInvSheet(); return; }
+        // 2) خانة عليها فوكس: شيل الفوكس بس
+        const ae = document.activeElement;
+        if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable)) {
+          e.preventDefault();
+          try { ae.blur(); } catch (err) {}
+          return;
+        }
+        // 3/4/5) شيل آخر سطر — على شاشة البيع بس
+        const posActive = document.getElementById('tab-pos') && document.getElementById('tab-pos').classList.contains('active');
+        if (!posActive || !basket.length) return;
+        e.preventDefault();
+        if (basket.length === 1) {
+          askConfirm('تفريغ الفاتورة', 'دي آخر سطر في الفاتورة. متأكد إنك عايز تشيلها؟', () => {
+            basket = [];
+            document.getElementById('discountValue').value = '';
+            renderBasket();
+            showToast('اتفرغت الفاتورة.', 'success');
+          });
+          return;
+        }
+        const removed = basket[basket.length - 1];
+        basket = basket.slice(0, -1);
+        renderBasket();
+        showToast(`اتشال آخر سطر: ${removed.name}`, 'success');
       });
 
       setupNotificationCenter();

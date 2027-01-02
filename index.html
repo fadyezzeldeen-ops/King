@@ -1880,6 +1880,47 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 #opsSheet #btnQuickAddFromPos{display:none!important}
 #opsSheet #btnSellers{grid-column:1/-1}
 </style>
+<style id="invoice-modal-fix">
+/* v77: نافذة الفاتورة على الموبايل — زر إغلاق ثابت فوق، الأزرار ثابتة تحت، والفاتورة بتتحرك في النص. */
+body.invoice-locked{ overflow:hidden!important; }
+#invoiceModal{ padding:8px; padding-top:calc(8px + env(safe-area-inset-top,0px)); }
+#invoiceModal .modal{
+  max-width:520px;
+  max-height:calc(100vh - 16px);
+  max-height:calc(100dvh - 16px);
+  overflow:hidden!important;
+  display:flex; flex-direction:column; min-height:0;
+}
+#invoiceModal .invoice-modal-header{
+  flex:0 0 auto; position:sticky; top:0; z-index:3;
+  background:#fff; gap:8px;
+  border-bottom:1px solid #c2d2eb;
+}
+#invoiceModal .invoice-modal-close{
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-width:44px; min-height:44px; padding:0 12px;
+  border:1px solid #367ae2; border-radius:12px; background:#f2f5fb; color:#0b4fc8;
+  font-size:15px; font-weight:800; line-height:1; cursor:pointer;
+}
+#invoiceModal .invoice-modal-close:active{ background:#e3ecfb; }
+#invoiceModal .invoice-modal-body{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:12px; display:flex; flex-direction:column; gap:8px;
+}
+#invoiceModal .invoice-modal-body img{ display:block; width:100%; height:auto; border-radius:10px; }
+#invoiceModal .invoice-modal-actions{
+  flex:0 0 auto; position:sticky; bottom:0; z-index:3;
+  background:#f2f5fb; border-top:1px solid #c2d2eb;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));
+  display:flex; flex-direction:column; gap:8px;
+}
+#invoiceModal .invoice-modal-actions .btn{ width:100%; }
+@media (max-width:700px){
+  #invoiceModal{ padding:4px; }
+  #invoiceModal .modal{ max-width:100%; max-height:calc(100vh - 8px); max-height:calc(100dvh - 8px); }
+  #invoiceModal .invoice-modal-body{ padding:8px; }
+}
+</style>
 </head>
 <body>
   <section id="notificationGate" class="notification-gate" hidden aria-modal="true" role="dialog" aria-labelledby="notificationGateTitle">
@@ -2705,7 +2746,22 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 
   <div class="modal-backdrop" id="openDayModal"><div class="modal"><div class="modal-header"><h3 class="modal-title">بدء اليومية</h3><button class="modal-close" data-close="openDayModal" aria-label="إغلاق">&times;</button></div><div style="display:flex;flex-direction:column;gap:10px;padding:14px;"><label>الفلوس الموجودة في الدرج<input type="number" inputmode="decimal" min="0" id="dayCash" class="input" style="width:100%;"></label><button class="btn btn-primary" id="btnSaveDay">بدء اليومية</button></div></div></div>
   <div class="modal-backdrop" id="sellersModal"><div class="modal"><div class="modal-header"><h3 class="modal-title">البائعين</h3><button class="modal-close" data-close="sellersModal" aria-label="إغلاق">&times;</button></div><div style="display:flex;flex-direction:column;gap:10px;padding:14px;"><div id="sellersList" style="display:flex;flex-direction:column;gap:8px;"></div><button class="btn btn-outline" id="btnAddSeller">+ بائع جديد</button><button class="btn btn-primary" id="btnSaveSellers">حفظ</button></div></div></div>
-  <div class="modal-backdrop" id="invoiceModal"><div class="modal"><div class="modal-header"><h3 class="modal-title">الفاتورة</h3><button class="modal-close" data-close="invoiceModal" aria-label="إغلاق">&times;</button></div><div style="padding:14px;display:flex;flex-direction:column;gap:8px;"><img id="invoiceImg" alt="الفاتورة" style="width:100%;border-radius:10px;"><button class="btn btn-green" id="btnShareInvoice">مشاركة على واتساب</button><button class="btn btn-primary" id="btnCopyInvoice">نسخ الفاتورة (للاب)</button><button class="btn btn-outline" id="btnSaveInvoice">تحميل الصورة</button></div></div></div>
+  <div class="modal-backdrop" id="invoiceModal">
+    <div class="modal invoice-modal">
+      <div class="modal-header invoice-modal-header">
+        <h3 class="modal-title">الفاتورة</h3>
+        <button type="button" class="invoice-modal-close" data-close="invoiceModal" aria-label="إغلاق الفاتورة">إغلاق <span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="invoice-modal-body">
+        <img id="invoiceImg" alt="الفاتورة">
+      </div>
+      <div class="invoice-modal-actions">
+        <button class="btn btn-green" id="btnShareInvoice">مشاركة على واتساب</button>
+        <button class="btn btn-primary" id="btnCopyInvoice">نسخ الفاتورة (للاب)</button>
+        <button class="btn btn-outline" id="btnSaveInvoice">تحميل الصورة</button>
+      </div>
+    </div>
+  </div>
   <div class="modal-backdrop" id="closeDayModal">
     <div class="modal" style="max-width:380px;">
       <div class="modal-header">
@@ -3290,8 +3346,47 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
       }
 
-      function openModal(id) { document.getElementById(id).classList.add('open'); }
-      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+      // v77: نافذة الفاتورة على الموبايل — قفل تمرير الصفحة اللي ورا، وإرجاعه
+      // زي ما كان عند الإغلاق، عشان ما تعلقش الصفحة ورا الفاتورة.
+      let invoiceScrollY = 0, invoiceScrollLocked = false;
+      function lockPageScroll() {
+        if (invoiceScrollLocked) return;
+        invoiceScrollLocked = true;
+        invoiceScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${invoiceScrollY}px`;
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.width = '100%';
+        document.body.classList.add('invoice-locked');
+      }
+      function unlockPageScroll() {
+        if (!invoiceScrollLocked) return;
+        invoiceScrollLocked = false;
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.left = '';
+        document.body.style.right = '';
+        document.body.style.width = '';
+        document.body.classList.remove('invoice-locked');
+        window.scrollTo(0, invoiceScrollY);
+      }
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === 'invoiceModal') {
+          lockPageScroll();
+          const body = el.querySelector('.invoice-modal-body');
+          if (body) body.scrollTop = 0;
+        }
+        el.classList.add('open');
+      }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('open');
+        if (id === 'invoiceModal') unlockPageScroll();
+      }
 
       function askConfirm(title, message, onConfirm) {
         document.getElementById('confirmTitle').textContent = title;
@@ -5412,7 +5507,15 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       });
 
       document.querySelectorAll('.modal-backdrop').forEach(bd => {
-        bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.remove('open'); });
+        bd.addEventListener('click', (e) => { if (e.target === bd) closeModal(bd.id); });
+      });
+      // Esc يقفل نافذة الفاتورة على الكمبيوتر.
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const modal = document.getElementById('invoiceModal');
+        if (!modal || !modal.classList.contains('open')) return;
+        e.preventDefault();
+        closeModal('invoiceModal');
       });
 
       setupNotificationCenter();

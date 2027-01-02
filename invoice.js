@@ -1,11 +1,69 @@
 // Professional dynamic invoice renderer for ملك الاسكرينات
+// التصميم ثابت (الخلفية + اللوجو + التذييل + توزيع العناصر). اللي بيتغير هو البيانات بس.
 (() => {
   const W = 1024, NAVY = '#09265f', BLUE = '#0d55bd', INK = '#102b60';
-  const bg = new Image(); bg.src = 'invoice-bg.jpg';
-  const logo = new Image(); logo.src = 'logo-transparent.png';
-  const footerArt = new Image(); footerArt.src = 'invoice-footer.png';
+  // صور الفاتورة المطلوبة: الخلفية واللوجو والتذييل.
+  const SRC = { bg: 'invoice-bg.jpg', logo: 'logo-transparent.png', footer: 'invoice-footer.png' };
   const font = (s, weight = 800) => `${weight} ${s}px Cairo, "Noto Sans Arabic", Tahoma, sans-serif`;
   const money = n => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US')} ج.م`;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------------------------------------------------------------- تحميل الصور
+  // كل صورة بتتحمل مرة واحدة وتفضل في الذاكرة. لو التحميل فشل (نت مقطوع / كاش
+  // لسه ما اتحفظش) بنعيد المحاولة بدل ما الفاتورة تفشل كلها.
+  const loadedImages = new Map();   // src -> HTMLImageElement
+  const pendingImages = new Map();  // src -> Promise
+
+  function loadOnce(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      let settled = false;
+      const done = (value) => { if (!settled) { settled = true; resolve(value); } };
+      img.decoding = 'async';
+      img.onload = () => done(img.naturalWidth ? img : null);
+      img.onerror = () => done(null);
+      // طلب معلّق (نت بطيء أو مقطوع) مينفعش يوقف الفاتورة للأبد.
+      setTimeout(() => done(img.naturalWidth ? img : null), 8000);
+      img.src = src;
+    });
+  }
+
+  function getImage(key) {
+    const src = SRC[key];
+    if (!src) return Promise.resolve(null);
+    if (loadedImages.has(src)) return Promise.resolve(loadedImages.get(src));
+    if (pendingImages.has(src)) return pendingImages.get(src);
+    const job = (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const url = attempt ? `${src}${src.includes('?') ? '&' : '?'}retry=${attempt}` : src;
+        const img = await loadOnce(url);
+        if (img) { loadedImages.set(src, img); pendingImages.delete(src); return img; }
+        await wait(180 * (attempt + 1));
+      }
+      pendingImages.delete(src);
+      try { console.warn('[invoice] تعذّر تحميل الصورة:', src); } catch (e) {}
+      return null;
+    })();
+    pendingImages.set(src, job);
+    return job;
+  }
+
+  // الخط لازم يكون جاهز قبل الرسم، لكن لو تحميله اتأخر (أوفلاين مثلاً) بنكمل
+  // بخط النظام بدل ما نستنى بلا نهاية.
+  function fontsReady(ms = 2500) {
+    const ready = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+    return Promise.race([ready, wait(ms)]).catch(() => {});
+  }
+
+  // تسخين الصور بعد تحميل الصفحة: يخلي الفاتورة تشتغل أوفلاين حتى لو المستخدم
+  // ما فتحش فاتورة قبل ما النت يقطع.
+  function warmArtwork() {
+    ['bg', 'logo', 'footer'].forEach(getImage);
+  }
+  if (document.readyState === 'complete') setTimeout(warmArtwork, 1000);
+  else window.addEventListener('load', () => setTimeout(warmArtwork, 1000));
+
+  // ---------------------------------------------------------------- أدوات الرسم
   // Choose the paragraph direction from its first strong character. This keeps
   // Arabic-leading names RTL while Latin/digit-leading names remain LTR.
   function textDirection(value) {
@@ -85,9 +143,14 @@
     if (line || !lines.length) lines.push(line);
     return lines;
   }
+
+  // ---------------------------------------------------------------- الرسم
   window.drawInvoice = async (items) => {
     if (!Array.isArray(items) || !items.length) throw new Error('No invoice items');
-    await Promise.all([bg.decode(), logo.decode(), footerArt.decode(), document.fonts.ready]);
+    // نستنى الخلفية واللوجو والتذييل والخط قبل أي رسم، عشان مفيش فاتورة ناقصة.
+    const [bg, logo, footerArt] = await Promise.all([
+      getImage('bg'), getImage('logo'), getImage('footer'), fontsReady()
+    ]);
     const first = items[0], date = new Date(first.date || Date.now());
     const tableY = 726, tableHeadH = 82;
     const cMeasure = document.createElement('canvas').getContext('2d');
@@ -97,32 +160,50 @@
       const rowH = Math.max(120, lines.length * 29 + 18);
       return { it, lines, rowH };
     });
-    const totalsY = tableY + tableHeadH + itemRows.reduce((sum, row) => sum + row.rowH, 0) + 28;
+    const rowsH = itemRows.reduce((sum, row) => sum + row.rowH, 0);
+    const totalsY = tableY + tableHeadH + rowsH + 28;
     const hasDiscountForHeight = items.reduce((sum, it) => sum + (Number(it.discount) || 0), 0) > 0.009;
     const totalPlaqueYForHeight = totalsY + (hasDiscountForHeight ? 166 : 0);
-    // Keep normal invoices at 1024×1536; extend only when real content needs it.
-    const H = Math.max(1536, totalPlaqueYForHeight + 484);
+    // الفاتورة العادية 1024×1536 بالظبط. لو الأصناف أكتر من المساحة، الطول بيزيد
+    // فقط (مفيش تمطيط ولا قص) وبنفس مسافة التذييل عن آخر الصورة في الحالتين.
+    const H = Math.max(1536, totalPlaqueYForHeight + 580);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
-    // Keep the original top and bottom artwork intact. For longer invoices,
-    // extend only the narrow side rails; never stretch the central artwork or frame.
-    if (H === 1536) {
-      c.drawImage(bg, 0, 0, W, H);
+
+    // الخلفية: في الحالة العادية بتترسم زي ما هي. في الفاتورة الطويلة بيتكرر
+    // الجزء الأوسط الهادي من نفس الخلفية بنفس مقاسه (مرايا بالتبادل) عشان الزخارف
+    // العلوية والسفلية تفضل بمقاسها الأصلي، والوصلات تبقى متصلة من غير خطوط.
+    if (bg) {
+      if (H === 1536) {
+        c.drawImage(bg, 0, 0, W, H);
+      } else {
+        const topH = 320, bottomH = 320, srcY = 320, srcH = 896;
+        const middleTop = topH, middleH = H - topH - bottomH;
+        let y = middleTop, flip = false;
+        while (y < middleTop + middleH) {
+          const h = Math.min(srcH, middleTop + middleH - y);
+          c.save();
+          if (flip) {
+            c.translate(0, y + h);
+            c.scale(1, -1);
+            c.drawImage(bg, 0, srcY + srcH - h, W, h, 0, 0, W, h);
+          } else {
+            c.drawImage(bg, 0, srcY, W, h, 0, y, W, h);
+          }
+          c.restore();
+          y += h; flip = !flip;
+        }
+        c.drawImage(bg, 0, 0, W, topH, 0, 0, W, topH);
+        c.drawImage(bg, 0, 1216, W, bottomH, 0, H - bottomH, W, bottomH);
+      }
     } else {
-      c.drawImage(bg, 0, 0, W, 320, 0, 0, W, 320);
-      const middleH = H - 640;
-      const fill = c.createLinearGradient(0, 320, 0, H - 320);
-      fill.addColorStop(0, '#eef5ff');
-      fill.addColorStop(.48, '#ffffff');
-      fill.addColorStop(1, '#edf4ff');
-      c.fillStyle = fill;
-      c.fillRect(0, 320, W, middleH);
-      // Preserve the decorative side edges and vertical border without distorting the center.
-      c.drawImage(bg, 0, 320, 82, 896, 0, 320, 82, middleH);
-      c.drawImage(bg, 942, 320, 82, 896, 942, 320, 82, middleH);
-      c.drawImage(bg, 0, 1216, W, 320, 0, H - 320, W, 320);
+      // بديل مؤقت لو الخلفية مش موجودة: نفس ألوان الإطار بدل فاتورة فاضية.
+      const fill = c.createLinearGradient(0, 0, 0, H);
+      fill.addColorStop(0, '#eef5ff'); fill.addColorStop(.5, '#ffffff'); fill.addColorStop(1, '#edf4ff');
+      c.fillStyle = fill; c.fillRect(0, 0, W, H);
+      c.strokeStyle = '#0b3f8f'; c.lineWidth = 3; c.strokeRect(9, 9, W - 18, H - 18);
     }
-    c.drawImage(logo, 267, 0, 490, 410);
+    if (logo) c.drawImage(logo, 267, 0, 490, 410);
 
     // Show the complete stored identifier (minus the decorative INV- prefix),
     // rather than only its 8-character random suffix.
@@ -157,13 +238,14 @@
     txt(c, 'الوقت', 264, infoY + 32, 27, NAVY);
     txt(c, timeText, 264, infoY + 73, 33, INK);
     const payment = first.payment || 'كاش';
+    const paymentText = `طريقة الدفع: ${payment}`;
     rounded(c, 344, 657, 336, 56, 28, 'rgba(255,255,255,.92)', '#8eafe5', 3);
-    txt(c, `طريقة الدفع: ${payment}`, 512, 685, 25, NAVY);
+    txt(c, paymentText, 512, 685, fitText(c, paymentText, 300, 25, 17), NAVY);
 
     // RTL invoice table
     const x = 38, w = 948, cols = [x + w - 290, x + w - 470, x + w - 690, x + 105];
     const widths = [270, 160, 200, 180];
-    const tableH = tableHeadH + itemRows.reduce((sum, row) => sum + row.rowH, 0);
+    const tableH = tableHeadH + rowsH;
     rounded(c, x, tableY, w, tableH, 24, 'rgba(255,255,255,.94)', '#8eafe5', 3);
     const hg = c.createLinearGradient(0, tableY, 0, tableY + tableHeadH);
     hg.addColorStop(0, '#105ac1'); hg.addColorStop(1, '#062b70');
@@ -178,9 +260,13 @@
       const vals = [it.name || 'صنف', Number(it.qty) || 0, Number(it.salePrice) || 0, (Number(it.salePrice) || 0) * (Number(it.qty) || 0)];
       const nameSize = fitText(c, lines.reduce((longest, line) => c.measureText(line).width > c.measureText(longest).width ? line : longest, ''), 250, 23, 16);
       lines.forEach((line, k) => txt(c, line, centers[0], y + rowH / 2 + (k - (lines.length - 1) / 2) * 29, nameSize, INK));
-      txt(c, vals[1].toLocaleString('en-US'), centers[1], y + rowH / 2, 31, INK);
-      txt(c, vals[2].toLocaleString('en-US'), centers[2], y + rowH / 2, 31, INK);
-      txt(c, vals[3].toLocaleString('en-US'), centers[3], y + rowH / 2, 31, INK);
+      // الأرقام بتصغر لوحدها لو الرقم طويل، عشان ما تدخلش في العمود اللي جنبه.
+      const qtyText = vals[1].toLocaleString('en-US');
+      const priceText = vals[2].toLocaleString('en-US');
+      const lineText = vals[3].toLocaleString('en-US');
+      txt(c, qtyText, centers[1], y + rowH / 2, fitText(c, qtyText, 150, 31, 18), INK);
+      txt(c, priceText, centers[2], y + rowH / 2, fitText(c, priceText, 190, 31, 18), INK);
+      txt(c, lineText, centers[3], y + rowH / 2, fitText(c, lineText, 220, 31, 18), INK);
       rowY += rowH;
     });
     const lineXs = [x + w - 290, x + w - 470, x + w - 690];
@@ -198,9 +284,10 @@
       c.fillStyle = 'rgba(207,224,250,.65)';
       c.beginPath(); c.roundRect(46, totalsY + 4, 390, 134, 20); c.fill();
       txt(c, 'الإجمالي قبل الخصم', 948, totalsY + 43, 29, NAVY, 'right');
-      txt(c, money(subtotal), 240, totalsY + 43, 31, INK);
+      const subtotalText = money(subtotal), discountText = `- ${money(discount)}`;
+      txt(c, subtotalText, 240, totalsY + 43, fitText(c, subtotalText, 370, 31, 20), INK);
       txt(c, 'الخصم', 948, totalsY + 105, 29, '#147a46', 'right');
-      txt(c, `- ${money(discount)}`, 240, totalsY + 105, 31, '#147a46');
+      txt(c, discountText, 240, totalsY + 105, fitText(c, discountText, 370, 31, 20), '#147a46');
       totalPlaqueY = totalsY + 166;
     } else {
       totalPlaqueY = totalsY;
@@ -209,13 +296,21 @@
     totalGrad.addColorStop(0, '#1264d4'); totalGrad.addColorStop(.48, '#07377f'); totalGrad.addColorStop(1, '#061a4a');
     rounded(c, 42, totalPlaqueY, 940, 120, 28, totalGrad, '#b7d4ff', 4);
     c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(474, totalPlaqueY + 20, 3, 80);
+    const totalText = money(total);
     txt(c, 'الإجمالي المطلوب', 735, totalPlaqueY + 60, 46, '#fff');
-    txt(c, money(total), 260, totalPlaqueY + 60, 46, '#fff');
+    txt(c, totalText, 260, totalPlaqueY + 60, fitText(c, totalText, 400, 46, 24), '#fff');
 
     // Exact footer artwork sampled from the approved reference invoice.
     // It stays crisp and consistent on every generated invoice.
     const footerY = totalPlaqueY + 168;
-    c.drawImage(footerArt, 72, footerY - 36, 908, 232);
+    if (footerArt) {
+      c.drawImage(footerArt, 72, footerY - 36, 908, 232);
+    } else {
+      // بديل لو التذييل مش موجود: نفس بيانات التواصل مكتوبة بدل ما تختفي.
+      txt(c, 'ملك الاسكرينات — KING OF SCREEN', W / 2, footerY + 34, 34, NAVY);
+      txt(c, '01096613570', W / 2, footerY + 92, 36, NAVY);
+      txt(c, 'للتواصل والاستفسار', W / 2, footerY + 142, 24, NAVY);
+    }
     return cv;
   };
 })();

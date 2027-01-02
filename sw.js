@@ -1,36 +1,131 @@
-const CACHE_NAME = 'king-of-screens-v76-reference-invoice';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192-clear.png', './icon-512-clear.png', './icon-maskable.png', './logo-transparent.png', './header-logo.png',
-  './fb.js', './invoice.js', './invoice-bg.jpg', ...['app','firestore','auth'].map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}.js`)];
+// Service Worker — ملك الاسكرينات
+// v77: صور الفاتورة كاملة في الكاش (الخلفية + اللوجو + التذييل) + الخط، عشان
+// الفاتورة تشتغل أوفلاين بعد أول تحميل.
+const CACHE_VERSION = 'v77-invoice-offline';
+const CACHE_NAME = `king-of-screens-${CACHE_VERSION}`;
 
+// ملفات الفاتورة — أي ملف جديد في الفاتورة لازم يتضاف هنا.
+const INVOICE_ASSETS = [
+  './invoice.js',
+  './invoice-bg.jpg',
+  './invoice-footer.png',
+  './logo-transparent.png'
+];
+
+const SHELL_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-180.png',
+  './icon-192-clear.png',
+  './icon-512-clear.png',
+  './icon-maskable.png',
+  './header-logo.png',
+  './fb.js',
+  './push-worker.js'
+];
+
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap';
+const FIREBASE_ASSETS = ['app', 'firestore', 'auth']
+  .map(n => `https://www.gstatic.com/firebasejs/10.12.5/firebase-${n}.js`);
+
+const PRECACHE = [...SHELL_ASSETS, ...INVOICE_ASSETS, FONT_CSS, ...FIREBASE_ASSETS];
+
+// تحميل كل ملف لوحده: لو ملف واحد فشل (نت مقطوع أو ملف مش موجود) الباقي بيتحفظ
+// عادي، بدل ما الكاش كله يفضل فاضي.
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(PRECACHE.map(async (url) => {
+      try {
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (res && (res.ok || res.type === 'opaque')) await cache.put(url, res);
+      } catch (e) { /* نكمّل باقي الملفات */ }
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
+const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
+
+function isNavigation(request) {
+  return request.mode === 'navigate' ||
+    (request.method === 'GET' && request.headers.get('accept')?.includes('text/html'));
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const hit = await cache.match(request, { ignoreSearch: false });
+  if (hit) return hit;
+  try {
+    const res = await fetch(request);
+    if (res && res.ok) cache.put(request, res.clone()).catch(() => {});
+    return res;
+  } catch (e) {
+    // مفيش نت ومفيش كاش: ندوّر على نفس الملف بدون أي باراميتر إضافي.
+    const fallback = await cache.match(request, { ignoreSearch: true });
+    if (fallback) return fallback;
+    throw e;
+  }
+}
+
+async function networkFirst(request, fallbackToShell) {
+  try {
+    const res = await fetch(request);
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
+    }
+    return res;
+  } catch (e) {
+    const cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(request, { ignoreSearch: true });
+    if (hit) return hit;
+    // صفحة التطبيق بس هي اللي بترجع index.html. أي صورة أو ملف JS بيرجع خطأ
+    // بدل ما HTML يتحمّل مكان صورة (اللي كان بيخلي الفاتورة تفشل).
+    if (fallbackToShell) {
+      const shell = await cache.match('./index.html') || await cache.match('./');
+      if (shell) return shell;
+    }
+    throw e;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.origin !== location.origin && url.hostname !== 'www.gstatic.com') return;
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
-        return res;
-      })
-      .catch(() => caches.match(event.request).then((r) => r || caches.match('./index.html')))
-  );
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // الخطوط: كاش أولاً عشان الفاتورة تطلع بنفس الشكل أوفلاين.
+  if (FONT_HOSTS.has(url.hostname)) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+  // صور الفاتورة وأيقونات التطبيق: كاش أولاً (سرعة + أوفلاين).
+  if (url.origin === location.origin && /\.(png|jpe?g|webp|gif|svg|woff2?|ttf|otf|css|js)$/i.test(url.pathname)) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+  if (url.origin === location.origin && isNavigation(request)) {
+    event.respondWith(networkFirst(request, true));
+    return;
+  }
+  if (url.origin === location.origin || url.hostname === 'www.gstatic.com') {
+    event.respondWith(networkFirst(request, false));
+  }
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING' || (event.data && event.data.type === 'SKIP_WAITING')) self.skipWaiting();
 });
 
 

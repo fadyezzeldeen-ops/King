@@ -95,7 +95,7 @@
 
     // Show the complete stored identifier (minus the decorative INV- prefix),
     // rather than only its 8-character random suffix.
-    const invoiceNo = first.invoiceId
+    const invoiceNo = first.invoiceNo ? String(first.invoiceNo) : first.invoiceId
       ? String(first.invoiceId).replace(/^INV-/i, '')
       : date.getTime().toString(36).toUpperCase();
     const invoiceLabel = `فاتورة رقم # ${invoiceNo}`;

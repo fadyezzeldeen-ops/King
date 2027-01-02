@@ -4840,6 +4840,16 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 
       // معرف فاتورة فريد عملياً حتى عند العمل أوفلاين على أكثر من جهاز.
       // الوقت + 32 بت عشوائية يمنع تكرار أرقام الفواتير الناتج عن قص آخر 8 أرقام من timestamp.
+      // رقم الفاتورة اللي بيظهر للزبون: 1 و 2 و 3 ويتصفّر مع اليومية. المرتجع ما بيرجّعش رقمه يتكرر.
+      function nextInvoiceNo() {
+        const d = state.dayOpen;
+        // يومية مفتوحة: من أولها (حتى لو عدّت 12 بالليل). من غير يومية: من أول النهارده. وأي تقفيل بيبدأ العدّ من جديد.
+        const from = d && !d.closed ? new Date(d.at) : new Date(new Date().setHours(0, 0, 0, 0));
+        const start = Math.max(+from, ...(state.closings || []).map(c => +new Date(c.date)));
+        const used = [...state.sales.map(s => [s.date, s.invoiceNo]), ...(state.returns || []).map(r => [r.saleDate, r.invoiceNo])];
+        return used.reduce((max, [date, no]) => +new Date(date) > start ? Math.max(max, Number(no) || 0) : max, 0) + 1;
+      }
+
       function makeInvoiceId() {
         const bytes = new Uint8Array(4);
         if (window.crypto && window.crypto.getRandomValues) {
@@ -4871,6 +4881,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const t = calcBasketTotals();
         const nowIso = new Date().toISOString();
         const invoiceId = makeInvoiceId();
+        const invoiceNo = nextInvoiceNo();
         const createdSales = [];
 
         basket.forEach(item => {
@@ -4888,7 +4899,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
             listPrice: Number(p.sale) || 0, priceOverride: item.salePrice < (Number(p.sale) || 0),
             discount: Math.round(itemShareDiscount * 100) / 100,
             total: itemNetTotal, profit: itemProfit,
-            payment: paymentMethod, seller: document.getElementById('saleSeller').value, invoiceId, date: nowIso
+            payment: paymentMethod, seller: document.getElementById('saleSeller').value, invoiceId, invoiceNo, date: nowIso
           };
           state.sales.unshift(saleRecord);
           createdSales.push(saleRecord);
@@ -4918,7 +4929,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           productId: p.id, name, qty: 1, ...(vid ? { variantId: vid } : {}),
           wholesale, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
           total: salePrice, profit, payment: 'كاش', seller: document.getElementById('saleSeller').value,
-          invoiceId: makeInvoiceId(), date: new Date().toISOString()
+          invoiceId: makeInvoiceId(), invoiceNo: nextInvoiceNo(), date: new Date().toISOString()
         };
         state.sales.unshift(quickSale);
         saveState();
@@ -4972,7 +4983,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           const i = state.sales.findIndex(x => x.id === saleId);
           if (i === -1) return;
           state.sales.splice(i, 1);
-          const returnRecord = { id: 'r_' + s.id, name: s.name, qty: s.qty, total: s.total, payment: s.payment || 'كاش', saleDate: s.date, date: new Date().toISOString() };
+          const returnRecord = { id: 'r_' + s.id, name: s.name, qty: s.qty, total: s.total, payment: s.payment || 'كاش', saleDate: s.date, invoiceNo: s.invoiceNo || 0, date: new Date().toISOString() };
           (state.returns = state.returns || []).unshift(returnRecord);
           saveState();
           renderAll();

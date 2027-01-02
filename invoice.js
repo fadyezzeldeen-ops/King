@@ -53,7 +53,7 @@
         }
       }
     };
-    String(value ?? '').trim().split(/\\s+/).filter(Boolean).forEach(pushToken);
+    String(value ?? '').trim().split(/\s+/).filter(Boolean).forEach(pushToken);
     if (line) result.push(line);
     return result.length ? result : [''];
   }

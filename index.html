@@ -2749,11 +2749,46 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       const clone = (o) => JSON.parse(JSON.stringify(o));
       let base = null, ready = false, monthsStarted = false, migrating = false;
 
-      function storeLocal() {
+      // التخزين على الجهاز في IndexedDB: البيانات ونسخة المزامنة بيتحفظوا مع بعض في عملية واحدة
+      let idb = null, persistQueued = false, oldKeysPending = false;
+      const saveFailed = () => showToast('تنبيه: تعذّر الحفظ، صدّر نسخة احتياطية فوراً.', 'error');
+
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(STORAGE_KEY, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('kv');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function readDb() {
+        return new Promise((resolve, reject) => {
+          const req = idb.transaction('kv').objectStore('kv').get('data');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function writeNow() {
+        persistQueued = false;
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          localStorage.setItem(BASE_KEY, JSON.stringify(base));
-        } catch (e) { showToast('تنبيه: تعذّر الحفظ، صدّر نسخة احتياطية فوراً.', 'error'); }
+          const tx = idb.transaction('kv', 'readwrite', { durability: 'strict' });
+          tx.objectStore('kv').put({ state, base }, 'data');
+          tx.oncomplete = () => {
+            if (!oldKeysPending) return;
+            oldKeysPending = false;
+            // البيانات اتنقلت بنجاح: نفضّي المساحة القديمة
+            [STORAGE_KEY, BASE_KEY, 'screen_zone_pos_v1', 'screen_zone_pos_v1_base'].forEach(k => localStorage.removeItem(k));
+          };
+          tx.onabort = saveFailed;
+        } catch (e) { saveFailed(); }
+      }
+
+      function storeLocal() {
+        if (persistQueued) return;
+        persistQueued = true;
+        queueMicrotask(writeNow);
       }
 
       // بيبعت الفرق بس (اللي اتغير على الجهاز ده) مش البيانات كلها
@@ -3031,11 +3066,9 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         sumV(p);
       }
 
-      function loadState() {
+      function loadState(parsed) {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
+          if (parsed) {
             if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.sales)) {
               state = {
                 products: parsed.products,
@@ -3063,11 +3096,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 
       function saveState() {
         state.updatedAt = Date.now();
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {
-          showToast('تنبيه: تعذّر الحفظ التلقائي، صدّر نسخة احتياطية فوراً.', 'error');
-        }
+        storeLocal();
         flush();
       }
 
@@ -5219,14 +5248,34 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       setupPhoneNotificationGate();
       if (!IS_PHONE) document.body.classList.add('no-bell');
       setupPush();
-      loadState();
-      try { base = JSON.parse(localStorage.getItem(BASE_KEY)); } catch (e) {}
-      if (!base) base = clone(state);
-      storeLocal();
-      if (migrateMinQty()) saveState();
-      renderAll();
-      window.startSync = initCloudSync;
-      setSyncStatus('#f59e0b', 'بيحمّل المزامنة...');
+      document.body.inert = true;
+      (async () => {
+        let saved;
+        try {
+          idb = await openDb();
+          saved = await readDb();
+        } catch (e) {
+          // مانكملش ببيانات فاضية عشان ما نكتبش فوق البيانات المحفوظة
+          setSyncStatus('#ef4444', 'تعذّر فتح البيانات: اقفل التطبيق وافتحه تاني');
+          alert('تعذّر فتح البيانات المحفوظة. اقفل التطبيق وافتحه تاني، وما تمسحش بيانات المتصفح.');
+          return;
+        }
+        if (!saved) {
+          const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+          saved = { state: read(STORAGE_KEY), base: read(BASE_KEY) };
+          oldKeysPending = !!saved.state;
+        }
+        loadState(saved.state);
+        base = saved.base || clone(state);
+        storeLocal();
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+        if (migrateMinQty()) saveState();
+        renderAll();
+        document.body.inert = false;
+        window.startSync = initCloudSync;
+        setSyncStatus('#f59e0b', 'بيحمّل المزامنة...');
+        if (window.firebase) initCloudSync();
+      })();
       document.getElementById('btnReturn').addEventListener('click', () => {
         const list = inShift(state.sales);
         document.getElementById('returnList').innerHTML = list.length ? list.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);"><div><strong>${escapeHtml(x.name)} × ${x.qty}</strong><div style="font-size:11.5px;color:var(--muted);">${fmtDate(x.date)} • ${fmtMoney(x.total)} • ${escapeHtml(x.payment || 'كاش')}</div></div><button class="btn btn-sm btn-danger" data-return-sale="${escapeHtml(x.id)}">مرتجع</button></div>`).join('') : '<div class="empty-state">مفيش بيعات النهارده.</div>';

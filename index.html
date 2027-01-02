@@ -4840,6 +4840,20 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 
       // معرف فاتورة فريد عملياً حتى عند العمل أوفلاين على أكثر من جهاز.
       // الوقت + 32 بت عشوائية يمنع تكرار أرقام الفواتير الناتج عن قص آخر 8 أرقام من timestamp.
+      // عدد الفواتير من بعد from لحد upTo (كل فاتورة ليها وقت واحد، والمرتجع محسوب)
+      function invoicesBetween(from, upTo) {
+        const times = [...state.sales.map(s => s.date), ...(state.returns || []).map(r => r.saleDate)];
+        return new Set(times.filter(x => +new Date(x) > from && +new Date(x) <= upTo)).size;
+      }
+
+      // الفواتير اللي اتعملت قبل الترقيم: رقمها بيتحسب من ترتيبها وقت العرض، من غير ما البيانات تتغير
+      function oldInvoiceNo(sale) {
+        const at = +new Date(sale.date);
+        const close = Math.max(0, ...(state.closings || []).map(c => +new Date(c.date)).filter(t => t < at));
+        const from = at - close < 864e5 ? close : +new Date(sale.date).setHours(0, 0, 0, 0) - 1;
+        return invoicesBetween(from, at);
+      }
+
       // رقم الفاتورة اللي بيظهر للزبون: 1 و 2 و 3 ويتصفّر مع اليومية. المرتجع ما بيرجّعش رقمه يتكرر.
       function nextInvoiceNo() {
         const d = state.dayOpen;
@@ -4847,7 +4861,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const from = d && !d.closed ? new Date(d.at) : new Date(new Date().setHours(0, 0, 0, 0));
         const start = Math.max(+from, ...(state.closings || []).map(c => +new Date(c.date)));
         const used = [...state.sales.map(s => [s.date, s.invoiceNo]), ...(state.returns || []).map(r => [r.saleDate, r.invoiceNo])];
-        return used.reduce((max, [date, no]) => +new Date(date) > start ? Math.max(max, Number(no) || 0) : max, 0) + 1;
+        return used.reduce((max, [date, no]) => +new Date(date) > start ? Math.max(max, Number(no) || 0) : max, invoicesBetween(start, Date.now())) + 1;
       }
 
       function makeInvoiceId() {
@@ -5455,7 +5469,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           const invoiceItems = s.invoiceId
             ? state.sales.filter(x => x.invoiceId === s.invoiceId)
             : state.sales.filter(x => x.date === s.date);
-          const cv = await drawInvoice(invoiceItems);
+          const cv = await drawInvoice(invoiceItems.map(x => ({ ...x, invoiceNo: x.invoiceNo || oldInvoiceNo(x) })));
           invoiceBlob = await new Promise(r => cv.toBlob(r, 'image/png'));
           document.getElementById('invoiceImg').src = cv.toDataURL('image/png');
           openModal('invoiceModal');

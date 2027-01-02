@@ -3738,7 +3738,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (!pendingOp) base = clone(state);
         storeLocal();
         if (migrateMinQty()) saveState();
-        renderAll();
+        refreshAfterSync();
         showSyncState();
       }
 
@@ -5462,7 +5462,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         }
       }
 
-      function renderPos() {
+      function renderPosGrid() {
         const cats = ['الكل', ...CATEGORIES];
         document.getElementById('posCategories').innerHTML = cats.map(c =>
           `<button class="chip ${posCategory === c ? 'active' : ''}" data-pos-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
@@ -5496,9 +5496,47 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
               </button>`;
           }).join('');
         }
-        renderBasket();
         // لو المخزون اتغير (مزامنة) والبحث مفتوح، حدّث النتائج
         if (document.getElementById('modelSearchModal').classList.contains('open')) renderModelSearch();
+      }
+
+      function renderPos() {
+        renderPosGrid();
+        renderBasket();
+      }
+
+      // v93: بعد كل مزامنة بنحدّث الأرقام اللي على الشاشة من غير ما نلمس شغل المستخدم:
+      // مفيش توست، الفاتورة اللي بتتبني ما تتبنيش من جديد، وأي خانة بيكتب فيها ما تتلمسش.
+      function refreshAfterSync() {
+        try {
+          document.getElementById('demoNotice').style.display = state.isDemo ? 'flex' : 'none';
+          renderDashboard();
+          // شاشة فيها مودال مفتوح: ما نلمسش اللي ورا المودال خالص
+          if (document.querySelector('.modal-backdrop.open')) return;
+          const grid = document.getElementById('posGrid');
+          const keepScroll = grid ? grid.scrollTop : 0;
+          const ae = document.activeElement;
+          const typing = !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || ''));
+          const basketBox = document.getElementById('basketList');
+          const basketBusy = basket.length > 0 || !!(basketBox && basketBox.contains(ae));
+          if (basketBusy) {
+            renderPosGrid();      // أرقام المخزون بس، والفاتورة زي ما هي
+            updateBillButton();
+          } else {
+            renderPos();          // مفيش فاتورة بتتبني: إعادة رسم كاملة آمنة
+          }
+          if (grid) grid.scrollTop = keepScroll;
+          // قوائم التابات التانية: بس لو مش بيكتب في خانة (عشان مايخسرش اللي كتبه)
+          if (!typing) {
+            renderInventory();
+            renderSales();
+            renderCredit();
+            renderSuppliers();
+            renderExpenses();
+            renderWastage();
+            renderShortages();
+          }
+        } catch (e) {}
       }
 
       function calcBasketTotals() {
@@ -8003,6 +8041,67 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
     }
   }
   </style>
+  <style id="v95-mobile-audit">
+  /* موبايل: مساحة كافية تحت آخر محتوى عشان شريط الإجمالي الثابت ما يغطيش حاجة */
+  @media (max-width:700px){
+    html body, html body:has(#goBill.show){ padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)) !important; }
+    /* أهداف اللمس: كل زرار بيتلمس بإصبع أكبر من 40 بكسل */
+    html body .nav-tabs .tab-btn, html body #btnOps{ min-height:44px !important; }
+    .chip{ min-height:42px !important; display:inline-flex !important; align-items:center !important; }
+    .pay-btn{ min-height:44px !important; }
+    .qty-box button{ min-width:40px !important; min-height:40px !important; font-size:18px !important; line-height:1 !important; }
+    #basketList .btn-danger{ min-width:40px !important; min-height:40px !important; font-size:16px !important; }
+    #goBill.show{ padding:15px 13px !important; }
+  }
+  /* منع الهايلايت الرمادي ومنع زوم الدبل تاتش على الأزرار */
+  button, a, .chip, .tab-btn, .pay-btn, .qty-box button, label{
+    -webkit-tap-highlight-color: transparent !important;
+    touch-action: manipulation;
+  }
+  /* آيفون بالحافة (notch) في الوضع الأفقي: المحتوى ما يدخلش تحت الحرف */
+  @media (max-width:900px){
+    .topbar-inner{
+      padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+      padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    }
+    .container{
+      padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+      padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    }
+  }
+  </style>
+
+  <style id="v94-no-zoom-fields">
+  /* iOS Safari بيعمل زوم لوحده لأي خانة خطها أقل من 16px.
+     بنكبّر خط كل الخانات لـ 16px على الموبايل والتابلت، ومنقفلش الزوم في الـ viewport. */
+  @media (max-width:1024px){
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select, textarea, [contenteditable="true"]{
+      font-size:16px !important;
+      line-height:1.35 !important;
+    }
+    /* الحقول اللي ليها قاعدة بـ id أقوى من القاعدة العامة */
+    #posBarcodeInput, #posSearch, #msInput, #variantSearch,
+    #discountValue, #discountType, #saleCustomer, #saleSeller,
+    #collectAmount, #collectMethod, #collectSearch,
+    #payAmount, #payMethod, #supPayAmount, #supPayMethod,
+    #purSupplierName, #purTotalAmount, #purPaid, #purMethod, #purDate, #purNote,
+    #custName, #custPhone, #custNote, #supName, #supPhone, #supNote,
+    #prodName, #prodCode, #prodWholesale, #prodSale, #prodQty, #prodMinQty,
+    #expTitle, #expAmount, #invPinInput, #rolePinInput, #oldPinInput, #newPinInput, #newPinConfirm,
+    #closeCounted, #closeFloat, #dayCash, #sellerPinInput, #pasteSyncInput,
+    #retQtyInput, #retNote, #stkReason, #wasteProduct, #wasteQty, #wasteReason,
+    #shortageName, #shortageQty, #shortageNote, #bulkValue, #bulkCat, #stkCat{
+      font-size:16px !important;
+      line-height:1.35 !important;
+    }
+    /* حشو أضيق شوية عشان نفس المساحة تستوعب الخط الأكبر */
+    .input, .select, .textarea, .price-override{ padding-top:7px !important; padding-bottom:7px !important; }
+    .price-override{ padding-left:4px !important; padding-right:4px !important; }
+    .scanner-bar input{ padding-left:8px !important; padding-right:8px !important; }
+  }
+  </style>
+
   <style id="v92-long-names">
   /* اسم الصنف الطويل بيتقصّر على 3 سطور في الكارت بدل ما يطوّل الكارت ويبوّظ الشبكة */
   .pos-item .pos-name{

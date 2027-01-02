@@ -1869,7 +1869,11 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
                 <input type="checkbox" id="chkBeep" checked /> صوت سكانر
               </label>
               <button class="btn btn-sm btn-amber" id="btnReturn">مرتجع</button>
-              <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليوم</button>
+              <button class="btn btn-sm btn-dark" id="btnClose">تقفيل اليومية</button>
+              <button class="btn btn-sm btn-primary" id="btnOpenDay">بدء اليومية</button>
+              <button class="btn btn-sm btn-outline" id="btnSellers">البائعين</button>
+              <button class="btn btn-sm btn-outline" id="btnLastInvoice">فاتورة آخر بيعة</button>
+              <span id="dayStatus" style="font-size:12px;font-weight:800;align-self:center;"></span>
               <button class="btn btn-sm btn-outline" id="btnQuickAddFromPos">+ صنف جديد</button>
             </div>
           </div>
@@ -1938,6 +1942,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
             </div>
           </div>
 
+          <label style="display:block;font-size:12px;font-weight:800;margin:8px 0;">البائع<select id="saleSeller" class="select" style="width:100%;"></select></label>
           <button class="btn btn-green btn-full" id="btnConfirmSale">تأكيد البيع وخصم من المخزن</button>
         </div>
       </div>
@@ -2593,6 +2598,9 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
     </div>
   </div>
 
+  <div class="modal-backdrop" id="openDayModal"><div class="modal"><div class="modal-header"><h3 class="modal-title">بدء اليومية</h3><button class="modal-close" data-close="openDayModal" aria-label="إغلاق">&times;</button></div><div style="display:flex;flex-direction:column;gap:10px;padding:14px;"><label>الفلوس الموجودة في الدرج<input type="number" inputmode="decimal" min="0" id="dayCash" class="input" style="width:100%;"></label><button class="btn btn-primary" id="btnSaveDay">بدء اليومية</button></div></div></div>
+  <div class="modal-backdrop" id="sellersModal"><div class="modal"><div class="modal-header"><h3 class="modal-title">البائعين</h3><button class="modal-close" data-close="sellersModal" aria-label="إغلاق">&times;</button></div><div style="display:flex;flex-direction:column;gap:10px;padding:14px;"><div id="sellersList" style="display:flex;flex-direction:column;gap:8px;"></div><button class="btn btn-outline" id="btnAddSeller">+ بائع جديد</button><button class="btn btn-primary" id="btnSaveSellers">حفظ</button></div></div></div>
+  <div class="modal-backdrop" id="invoiceModal"><div class="modal"><div class="modal-header"><h3 class="modal-title">الفاتورة</h3><button class="modal-close" data-close="invoiceModal" aria-label="إغلاق">&times;</button></div><div style="padding:14px;display:flex;flex-direction:column;gap:8px;"><img id="invoiceImg" alt="الفاتورة" style="width:100%;border-radius:10px;"><button class="btn btn-green" id="btnShareInvoice">مشاركة على واتساب</button><button class="btn btn-primary" id="btnCopyInvoice">نسخ الفاتورة (للاب)</button><button class="btn btn-outline" id="btnSaveInvoice">تحميل الصورة</button></div></div></div>
   <div class="modal-backdrop" id="closeDayModal">
     <div class="modal" style="max-width:380px;">
       <div class="modal-header">
@@ -2601,7 +2609,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
         <label>الفلوس اللي في الدرج كلها<input type="number" inputmode="decimal" min="0" id="closeCounted" class="input" style="width:100%;"></label>
-        <label>الفكة اللي بدأت بيها<input type="number" inputmode="decimal" min="0" id="closeFloat" class="input" style="width:100%;"></label>
+        <label>فلوس بداية اليومية<input type="number" inputmode="decimal" min="0" id="closeFloat" class="input" style="width:100%;"></label>
         <button class="btn btn-green btn-full" id="btnSaveClose">حفظ التقفيل</button>
       </div>
     </div>
@@ -2777,6 +2785,8 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         });
         oldP.forEach((o, id) => { main['productsMap.' + id] = FV.delete(); });
         if (state.inventoryPin !== base.inventoryPin) main.inventoryPin = state.inventoryPin || '1234';
+        if (JSON.stringify(state.sellers || []) !== JSON.stringify(base.sellers || [])) main.sellers = state.sellers || [];
+        if (JSON.stringify(state.dayOpen || null) !== JSON.stringify(base.dayOpen || null)) main.dayOpen = state.dayOpen || null;
         ['sales', 'expenses', 'returns', 'closings', 'wastages', 'shortages', 'shortageHistory'].forEach(type => {
           const before = new Set((base[type] || []).map(x => x.id));
           const after = new Set((state[type] || []).map(x => x.id));
@@ -2873,6 +2883,8 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
             state.products = Object.values(data.productsMap).filter(p => p && p.id)
               .sort((a, b) => String(a.code).localeCompare(String(b.code), 'en', { numeric: true }));
             state.inventoryPin = data.inventoryPin || '1234';
+            state.sellers = data.sellers || [];
+            state.dayOpen = data.dayOpen || null;
             state.isDemo = false;
             applyRemote();
             startMonths();
@@ -3011,7 +3023,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       const sumV = (p) => { if (hasV(p)) p.qty = vList(p).reduce((t, v) => t + v.qty, 0); };
       const stockOf = (p, vid) => vid ? ((vList(p).find(v => v.id === vid) || {}).qty || 0) : (Number(p.qty) || 0);
       const lowRows = (p) => (hasV(p) ? vList(p) : [{ id: '', name: '', qty: Number(p.qty) || 0 }])
-        .filter(v => v.qty <= (Number(p.minQty) || 0)).map(v => ({ p, qty: v.qty, label: v.name ? p.name + ' - ' + v.name : p.name }));
+        .filter(v => v.qty <= (Number(p.minQty) || 0)).map(v => ({ p, vid: v.id, qty: v.qty, label: v.name ? p.name + ' - ' + v.name : p.name }));
       const newVid = () => 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       function changeStock(p, vid, delta) {
         if (vid && p.variants && p.variants[vid]) p.variants[vid].qty = (Number(p.variants[vid].qty) || 0) + delta;
@@ -3030,6 +3042,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
                 sales: parsed.sales,
                 expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [], returns: parsed.returns || [], closings: parsed.closings || [], wastages: Array.isArray(parsed.wastages) ? parsed.wastages : [],
                 shortages: Array.isArray(parsed.shortages) ? parsed.shortages : [], shortageHistory: Array.isArray(parsed.shortageHistory) ? parsed.shortageHistory : [],
+                sellers: parsed.sellers || [], dayOpen: parsed.dayOpen || null,
                 isDemo: !!parsed.isDemo,
                 inventoryPin: (typeof parsed.inventoryPin === 'string' && parsed.inventoryPin.length > 0) ? parsed.inventoryPin : '1234',
                 updatedAt: Number(parsed.updatedAt) || 0
@@ -3836,7 +3849,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         tbody.innerHTML = list.map(s => `
           <tr>
             <td style="white-space:nowrap;font-size:11.5px;">${fmtDate(s.date)}</td>
-            <td><strong>${escapeHtml(s.name)}</strong>${(Number(s.discount)>0 || s.priceOverride || (Number(s.listPrice)>0 && Number(s.salePrice)<Number(s.listPrice))) ? `<div style="color:var(--red);font-size:11px;font-weight:800;">⚠ سعر مخفّض / خصم</div><div style="font-size:10px;color:var(--muted);">السعر المسجل: ${fmtMoney(s.listPrice || s.salePrice)} • سعر البيع: ${fmtMoney(s.salePrice)}</div>` : ''}${s.editedFrom != null ? `<div style="font-size:10px;color:var(--muted);">✏️ السعر اتعدّل، كان: ${fmtMoney(s.editedFrom)}</div>` : ''}</td>
+            <td><strong>${escapeHtml(s.name)}</strong>${s.seller ? `<div style="color:var(--muted);font-size:11px;">البائع: ${s.seller === 'Fady' || s.seller === 'صاحب المحل' ? '<b style="color:#b8860b">Fady</b>' : escapeHtml(s.seller)}</div>` : ''}<button type="button" class="btn btn-sm btn-outline" data-invoice="${escapeHtml(s.id)}">فاتورة</button>${(Number(s.discount)>0 || s.priceOverride || (Number(s.listPrice)>0 && Number(s.salePrice)<Number(s.listPrice))) ? `<div style="color:var(--red);font-size:11px;font-weight:800;">⚠ سعر مخفّض / خصم</div><div style="font-size:10px;color:var(--muted);">السعر المسجل: ${fmtMoney(s.listPrice || s.salePrice)} • سعر البيع: ${fmtMoney(s.salePrice)}</div>` : ''}${s.editedFrom != null ? `<div style="font-size:10px;color:var(--muted);">✏️ السعر اتعدّل، كان: ${fmtMoney(s.editedFrom)}</div>` : ''}</td>
             <td>${s.qty}</td>
             <td><span class="badge badge-cyan">${escapeHtml(s.payment || 'كاش')}</span></td>
             <td>${Number(s.discount) > 0 ? fmtMoney(s.discount) : '—'}</td>
@@ -3971,8 +3984,8 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       function renderAutoShortages() {
         const rows = state.products.flatMap(lowRows).sort((a, b) => a.qty - b.qty);
         document.getElementById('autoShortageCount').textContent = rows.length;
-        document.getElementById('autoShortageList').innerHTML = rows.length ? rows.map(({ p, qty, label }) =>
-          `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(label)}</div><div class="shortage-meta">${escapeHtml(p.category || 'أخرى')}</div></div><span class="badge ${qty <= 0 ? 'badge-red' : 'badge-amber'}">${qty <= 0 ? 'خلص' : 'متبقي ' + qty}</span></div>`
+        document.getElementById('autoShortageList').innerHTML = rows.length ? rows.map(({ p, qty, label, vid }) =>
+          `<div class="shortage-item"><div class="shortage-info"><div class="shortage-name">${escapeHtml(label)}</div><div class="shortage-meta">${escapeHtml(p.category || 'أخرى')}</div></div><span class="badge ${qty <= 0 ? 'badge-red' : 'badge-amber'}">${qty <= 0 ? 'خلص' : 'متبقي ' + qty}</span><button class="btn btn-sm btn-primary" type="button" data-auto-restock="${escapeHtml(p.id)}" data-vid="${escapeHtml(vid)}">+ تزويد</button></div>`
         ).join('') : '<div class="empty-state">كل الأصناف متوفرة.</div>';
       }
 
@@ -3987,8 +4000,27 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         return changed;
       }
 
+      const OWNER = 'Fady';
+      // اليومية المفتوحة بتفضل شغالة بعد 12 بالليل لحد ما تتقفل
+      const todayDay = () => { const d = state.dayOpen; return d && (!d.closed || new Date(d.at).toDateString() === new Date().toDateString()) ? d : null; };
+      const shiftStart = () => { const d = state.dayOpen; return d && !d.closed ? new Date(d.at) : new Date(new Date().setHours(0, 0, 0, 0)); };
+      const inShift = (l) => { const s = shiftStart(); return (l || []).filter(x => new Date(x.date) >= s); };
+      function renderDayAndSellers() {
+        const sel = document.getElementById('saleSeller');
+        const names = [OWNER, ...(state.sellers || [])];
+        const cur = localStorage.getItem('kos_seller');
+        sel.innerHTML = names.map(n => `<option>${escapeHtml(n)}</option>`).join('');
+        sel.value = names.includes(cur) ? cur : OWNER;
+        const d = todayDay();
+        const st = document.getElementById('dayStatus');
+        st.textContent = !d ? 'اليومية لسه ما بدأتش' : d.closed ? 'اليومية اتقفلت' : 'يومية ' + new Date(d.at).toLocaleDateString('ar-EG') + ' شغالة • بداية الدرج ' + fmtMoney(d.amount);
+        st.style.color = d && !d.closed ? 'var(--green)' : 'var(--amber)';
+      }
+      const sellerRow = (v) => `<input class="input" maxlength="40" placeholder="اسم البائع" value="${escapeHtml(v)}">`;
+
       function renderShortages() {
         renderAutoShortages();
+        renderDayAndSellers();
         const active = (state.shortages || []).slice().sort((a,b) => new Date(b.date) - new Date(a.date));
         const history = (state.shortageHistory || []).slice().sort((a,b) => new Date(b.fulfilledAt || b.date) - new Date(a.fulfilledAt || a.date));
         document.getElementById('shortageActiveCount').textContent = active.length;
@@ -4683,6 +4715,19 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         renderBasket();
       }
 
+      // معرف فاتورة فريد عملياً حتى عند العمل أوفلاين على أكثر من جهاز.
+      // الوقت + 32 بت عشوائية يمنع تكرار أرقام الفواتير الناتج عن قص آخر 8 أرقام من timestamp.
+      function makeInvoiceId() {
+        const bytes = new Uint8Array(4);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(bytes);
+        } else {
+          for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        const suffix = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        return 'INV-' + Date.now().toString(36).toUpperCase() + '-' + suffix;
+      }
+
       function confirmSale(approved) {
         if (!basket.length) { showToast('اختار صنف واحد على الأقل الأول.', 'error'); return; }
         for (const item of basket) {
@@ -4702,6 +4747,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
 
         const t = calcBasketTotals();
         const nowIso = new Date().toISOString();
+        const invoiceId = makeInvoiceId();
         const createdSales = [];
 
         basket.forEach(item => {
@@ -4719,7 +4765,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
             listPrice: Number(p.sale) || 0, priceOverride: item.salePrice < (Number(p.sale) || 0),
             discount: Math.round(itemShareDiscount * 100) / 100,
             total: itemNetTotal, profit: itemProfit,
-            payment: paymentMethod, date: nowIso
+            payment: paymentMethod, seller: document.getElementById('saleSeller').value, invoiceId, date: nowIso
           };
           state.sales.unshift(saleRecord);
           createdSales.push(saleRecord);
@@ -4748,8 +4794,8 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
           productId: p.id, name, qty: 1, ...(vid ? { variantId: vid } : {}),
           wholesale, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
-          total: salePrice, profit, payment: 'كاش',
-          date: new Date().toISOString()
+          total: salePrice, profit, payment: 'كاش', seller: document.getElementById('saleSeller').value,
+          invoiceId: makeInvoiceId(), date: new Date().toISOString()
         };
         state.sales.unshift(quickSale);
         saveState();
@@ -5032,6 +5078,15 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         if (remove) deleteShortageHistory(remove.dataset.shortageDelete);
       }
       document.getElementById('shortageActiveList').addEventListener('click', handleShortageListClick);
+      document.getElementById('autoShortageList').addEventListener('click', e => {
+        const b = e.target.closest('[data-auto-restock]');
+        if (!b) return;
+        requireInventoryAccess(() => {
+          openRestockModal(b.dataset.autoRestock);
+          if (b.dataset.vid) document.getElementById('restockVariant').value = b.dataset.vid;
+          document.getElementById('restockQty').value = '';
+        });
+      });
       document.getElementById('shortageHistoryList').addEventListener('click', handleShortageListClick);
       document.getElementById('btnSaveShortageEdit').addEventListener('click', saveShortageEdit);
       document.getElementById('shortageStockProduct').addEventListener('change', updateShortageStockProduct);
@@ -5173,7 +5228,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       window.startSync = initCloudSync;
       setSyncStatus('#f59e0b', 'بيحمّل المزامنة...');
       document.getElementById('btnReturn').addEventListener('click', () => {
-        const list = filterByDate(state.sales, 'today');
+        const list = inShift(state.sales);
         document.getElementById('returnList').innerHTML = list.length ? list.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);"><div><strong>${escapeHtml(x.name)} × ${x.qty}</strong><div style="font-size:11.5px;color:var(--muted);">${fmtDate(x.date)} • ${fmtMoney(x.total)} • ${escapeHtml(x.payment || 'كاش')}</div></div><button class="btn btn-sm btn-danger" data-return-sale="${escapeHtml(x.id)}">مرتجع</button></div>`).join('') : '<div class="empty-state">مفيش بيعات النهارده.</div>';
         openModal('returnModal');
       });
@@ -5183,7 +5238,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       });
       document.getElementById('btnClose').addEventListener('click', () => {
         document.getElementById('closeCounted').value = '';
-        document.getElementById('closeFloat').value = '';
+        document.getElementById('closeFloat').value = todayDay() ? todayDay().amount : '';
         openModal('closeDayModal');
       });
       document.getElementById('btnSaveClose').addEventListener('click', () => {
@@ -5191,13 +5246,13 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         const float = parseFloat(document.getElementById('closeFloat').value);
         if (!(counted >= 0) || !(float >= 0)) { showToast('اكتب المبلغين (لو مفيش فكة اكتب 0).', 'error'); return; }
         const sum = (l, f) => l.reduce((t, x) => t + (Number(x[f]) || 0), 0);
-        const todaySales = filterByDate(state.sales, 'today');
-        const todayExpenses = filterByDate(state.expenses, 'today');
+        const todaySales = inShift(state.sales);
+        const todayExpenses = inShift(state.expenses);
         const cashSales = sum(todaySales.filter(x => (x.payment || 'كاش') === 'كاش'), 'total');
         const cashExpenses = sum(todayExpenses, 'amount');
         // فلوس مرتجع النهارده لبيعة من يوم قديم خرجت من الدرج
-        const today = new Date().toDateString();
-        const oldCashReturns = sum((state.returns || []).filter(x => new Date(x.date).toDateString() === today && new Date(x.saleDate).toDateString() !== today && (x.payment || 'كاش') === 'كاش'), 'total');
+        const start = shiftStart();
+        const oldCashReturns = sum(inShift(state.returns).filter(x => new Date(x.saleDate) < start && (x.payment || 'كاش') === 'كاش'), 'total');
         const expected = cashSales - cashExpenses - oldCashReturns;
         const diff = Math.round((counted - float - expected) * 100) / 100;
         (state.closings = state.closings || []).unshift({
@@ -5207,8 +5262,60 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
           expensesSnapshot: todayExpenses.map(x => ({ title: x.title, category: x.category, amount: Number(x.amount)||0, date: x.date })),
           reducedSalesSnapshot: todaySales.filter(x => Number(x.discount)>0 || x.priceOverride || (Number(x.listPrice)>0 && Number(x.salePrice)<Number(x.listPrice))).map(x => ({ name:x.name, qty:x.qty, listPrice:x.listPrice, salePrice:x.salePrice, discount:x.discount, total:x.total, date:x.date }))
         });
+        if (todayDay()) state.dayOpen = { ...state.dayOpen, closed: true };
         saveState(); renderAll(); closeModal('closeDayModal');
         showToast('اتسجل التقفيل.', 'success');
+      });
+      document.getElementById('saleSeller').addEventListener('change', e => localStorage.setItem('kos_seller', e.target.value));
+      document.getElementById('btnOpenDay').addEventListener('click', () => {
+        const d = todayDay();
+        const start = () => { document.getElementById('dayCash').value = ''; openModal('openDayModal'); };
+        if (d && new Date(d.at).toDateString() === new Date().toDateString()) { showToast('يومية النهارده بدأت قبل كده.', 'error'); return; }
+        if (d && !d.closed) askConfirm('يومية قديمة لسه مفتوحة', 'لو بدأت يومية جديدة، القديمة مش هيتعملها تقفيل. الأفضل تقفلها الأول. تبدأ جديدة؟', start);
+        else start();
+      });
+      document.getElementById('btnSaveDay').addEventListener('click', () => {
+        const amount = parseFloat(document.getElementById('dayCash').value);
+        if (!(amount >= 0)) { showToast('اكتب الفلوس اللي في الدرج (لو فاضي اكتب 0).', 'error'); return; }
+        state.dayOpen = { amount, at: new Date().toISOString(), seller: document.getElementById('saleSeller').value };
+        saveState(); renderAll(); closeModal('openDayModal'); showToast('بدأت اليومية.', 'success');
+      });
+      document.getElementById('btnSellers').addEventListener('click', () => requireInventoryAccess(() => {
+        document.getElementById('sellersList').innerHTML = (state.sellers || []).map(sellerRow).join('') || sellerRow('');
+        openModal('sellersModal');
+      }));
+      document.getElementById('btnAddSeller').addEventListener('click', () => document.getElementById('sellersList').insertAdjacentHTML('beforeend', sellerRow('')));
+      document.getElementById('btnSaveSellers').addEventListener('click', () => {
+        state.sellers = [...new Set([...document.querySelectorAll('#sellersList input')].map(i => i.value.trim()).filter(n => n && n !== OWNER))];
+        saveState(); renderAll(); closeModal('sellersModal'); showToast('اتحفظت الأسامي.', 'success');
+      });
+      let invoiceBlob = null;
+      async function openInvoice(id) {
+        const s = state.sales.find(x => x.id === id) || (!id && state.sales.slice().sort((a, b) => new Date(b.date) - new Date(a.date))[0]);
+        if (!s) { showToast('مفيش بيعة لسه.', 'error'); return; }
+        try {
+          const invoiceItems = s.invoiceId
+            ? state.sales.filter(x => x.invoiceId === s.invoiceId)
+            : state.sales.filter(x => x.date === s.date);
+          const cv = await drawInvoice(invoiceItems);
+          invoiceBlob = await new Promise(r => cv.toBlob(r, 'image/png'));
+          document.getElementById('invoiceImg').src = cv.toDataURL('image/png');
+          openModal('invoiceModal');
+        } catch (e) { showToast('تعذّر عمل الفاتورة.', 'error'); }
+      }
+      const saveInvoice = () => downloadFile(invoiceBlob, 'invoice.png', 'image/png');
+      document.getElementById('btnLastInvoice').addEventListener('click', () => openInvoice());
+      document.addEventListener('click', e => { const b = e.target.closest('[data-invoice]'); if (b) openInvoice(b.dataset.invoice); });
+      document.getElementById('btnSaveInvoice').addEventListener('click', saveInvoice);
+      document.getElementById('btnShareInvoice').addEventListener('click', () => {
+        const files = [new File([invoiceBlob], 'invoice.png', { type: 'image/png' })];
+        if (navigator.canShare && navigator.canShare({ files })) navigator.share({ files }).catch(() => {});
+        else { saveInvoice(); showToast('المشاركة مش متاحة هنا، الصورة اتحملت.', 'success'); }
+      });
+      document.getElementById('btnCopyInvoice').addEventListener('click', () => {
+        Promise.resolve().then(() => navigator.clipboard.write([new ClipboardItem({ 'image/png': invoiceBlob })]))
+          .then(() => showToast('اتنسخت. الصقها في محادثة الزبون (Ctrl+V).', 'success'))
+          .catch(() => showToast('النسخ مش متاح، حمّل الصورة.', 'error'));
       });
       document.getElementById('goBill').addEventListener('click', () => document.getElementById('basketList').closest('.card').scrollIntoView({ behavior: 'smooth' }));
       switchTab('pos');
@@ -5218,6 +5325,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
     })();
   
   </script>
+  <script src="invoice.js"></script>
   <script type="module" src="fb.js"></script>
 </body>
 </html>

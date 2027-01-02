@@ -2815,6 +2815,13 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         return true;
       }
 
+      let cloudMeta = {};
+      function showSyncState() {
+        if (cloudMeta.hasPendingWrites) setSyncStatus('#f59e0b', 'محفوظ على الجهاز، لسه ما اترفعش');
+        else if (cloudMeta.fromCache) setSyncStatus('#f59e0b', 'أوفلاين (محفوظ على الجهاز)');
+        else setSyncStatus('#34d399', 'متزامن لايف ☁️');
+      }
+
       function applyRemote() {
         scanRemoteNotifications();
         state.products.forEach(sumV);
@@ -2822,7 +2829,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
         storeLocal();
         if (migrateMinQty()) saveState();
         renderAll();
-        setSyncStatus('#34d399', 'متزامن لايف ☁️');
+        showSyncState();
       }
 
       const toMap = (list) => Object.fromEntries((list || []).map(p => [p.id, p]));
@@ -2856,6 +2863,7 @@ html body .btn-danger:hover,html body .btn-danger:active{background:#fde2e2!impo
       function listen() {
         cloudDoc.onSnapshot({ includeMetadataChanges: true }, snap => {
           const data = snap.exists ? snap.data() : null;
+          cloudMeta = snap.metadata;
           if (data && data.productsMap) {
             if (!ready) {
               if (state.isDemo) base = clone(state);

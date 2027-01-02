@@ -54,3 +54,9 @@
 - Long invoices keep the original top and bottom artwork; only narrow side rails extend vertically.
 - Invoice rendering displays the complete stored invoice identifier (without the `INV-` prefix).
 - Service-worker cache name updated to v63.
+
+
+## تحديث v75 — تحسين مقاس الفاتورة
+- إصلاح ارتفاع صورة الفاتورة: الفواتير العادية ترجع للمقاس الرأسي الأصلي 1024×1536 بدل مساحة طويلة فيها فراغ زائد.
+- تمديد الفاتورة تلقائياً فقط عندما يزيد عدد الأصناف أو يحتاج قسم الإجمالي/التذييل مساحة إضافية.
+- تحديث كاش التطبيق لضمان تحميل قالب الفاتورة الجديد.

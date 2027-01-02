@@ -97,7 +97,13 @@
       return { it, lines, rowH };
     });
     const totalsY = tableY + tableHeadH + itemRows.reduce((sum, row) => sum + row.rowH, 0) + 38;
-    const H = Math.max(1536, totalsY + 800);
+    // Keep ordinary invoices at the original 1024×1536 poster proportions.
+    // Extend only when the actual footer content needs more room; the old
+    // fixed +800 padding made every short invoice unnecessarily tall.
+    const hasDiscountForHeight = items.reduce((sum, it) => sum + (Number(it.discount) || 0), 0) > 0.009;
+    const totalPlaqueYForHeight = totalsY + (hasDiscountForHeight ? 166 : 34);
+    const footerBottomForHeight = totalPlaqueYForHeight + 125 + 142;
+    const H = Math.max(1536, footerBottomForHeight + 170);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     // Keep the original top and bottom artwork intact. For longer invoices,

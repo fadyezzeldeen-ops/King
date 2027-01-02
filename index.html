@@ -4231,6 +4231,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('open');
+        if (id === 'confirmModal') pendingConfirm = null;
         if (id === 'invoiceModal') unlockPageScroll();
       }
 
@@ -5828,7 +5829,6 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
 
         el.actions.innerHTML = `
           <button class="btn btn-sm btn-primary" data-print-bc="${escapeHtml(p.id)}">باركود</button>
-          <button class="btn btn-sm btn-green" data-quick-sell="${escapeHtml(p.id)}" ${qty === 0 ? 'disabled style="opacity:.4;cursor:not-allowed;"' : ''}>بيع 1</button>
           <button class="btn btn-sm btn-outline" data-restock="${escapeHtml(p.id)}">تزويد</button>
           <button class="btn btn-sm btn-outline" data-edit-prod="${escapeHtml(p.id)}">تعديل</button>
           <button class="btn btn-sm btn-danger" data-del-prod="${escapeHtml(p.id)}">حذف</button>`;
@@ -6565,7 +6565,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           return;
         }
         input.value = '';
-        if (hasV(match)) { input.blur(); openVariantPicker(match.id, 'basket'); return; }
+        if (hasV(match)) { input.blur(); openVariantPicker(match.id); return; }
         addToBasket(match.id);
         showToast(`تمت إضافة: ${match.name}`, 'success');
         input.focus();
@@ -6727,14 +6727,14 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         });
       }
 
-      function openVariantPicker(pid, mode) {
+      function openVariantPicker(pid) {
         const p = state.products.find(x => x.id === pid);
         if (!p) return;
         document.getElementById('variantTitle').textContent = p.name + ' - اختار الموديل';
         document.getElementById('variantList').innerHTML = vList(p).map(v => {
           const line = basket.find(b => b.key === pid + '|' + v.id);
-          const left = v.qty - (mode === 'basket' && line ? line.qty : 0);
-          return `<button class="btn btn-outline v-pick" data-pick="${escapeHtml(v.id)}" data-pid="${escapeHtml(pid)}" data-mode="${mode}" ${left <= 0 ? 'disabled' : ''}><span class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(v.name)}</bdi></span><span class="badge ${left <= 0 ? 'badge-red' : 'badge-green'}">${left <= 0 ? 'خلص' : left}</span></button>`;
+          const left = v.qty - (line ? line.qty : 0);
+          return `<button class="btn btn-outline v-pick" data-pick="${escapeHtml(v.id)}" data-pid="${escapeHtml(pid)}" ${left <= 0 ? 'disabled' : ''}><span class="bidi-text" dir="auto"><bdi dir="auto">${escapeHtml(v.name)}</bdi></span><span class="badge ${left <= 0 ? 'badge-red' : 'badge-green'}">${left <= 0 ? 'خلص' : left}</span></button>`;
         }).join('');
         const search = document.getElementById('variantSearch');
         search.value = '';
@@ -6834,7 +6834,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       function addToBasket(id, vid) {
         const p = state.products.find(x => x.id === id);
         if (!p || Number(p.qty) <= 0) return;
-        if (!vid && hasV(p)) { openVariantPicker(id, 'basket'); return; }
+        if (!vid && hasV(p)) { openVariantPicker(id); return; }
         const key = vid ? id + '|' + vid : id;
         const stock = stockOf(p, vid);
         const existing = basket.find(b => b.key === key);
@@ -6978,33 +6978,6 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (creditCustomer) { renderCredit(); fillSaleCustomers(); }
       }
 
-      function quickSellOne(id, vid) {
-        const p = state.products.find(x => x.id === id);
-        if (!p || Number(p.qty) <= 0) return;
-        if (!vid && hasV(p)) { openVariantPicker(id, 'quick'); return; }
-        if (stockOf(p, vid) <= 0) return;
-        const v = vList(p).find(x => x.id === vid);
-        const name = v ? p.name + ' - ' + v.name : p.name;
-        changeStock(p, vid, -1);
-        const salePrice = Number(p.sale) || 0;
-        const wholesale = Number(p.wholesale) || 0;
-        // v92: المكسب على التكلفة الحقيقية (متوسط الشراء) زي البيع العادي، مش سعر الجملة
-        const unitCost = saleUnitCost(p, vid);
-        const profit = Math.round((salePrice - unitCost) * 100) / 100;
-        const quickSale = {
-          id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-          productId: p.id, name, qty: 1, ...(vid ? { variantId: vid } : {}),
-          wholesale, cost: unitCost, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
-          total: salePrice, profit, payment: 'كاش', seller: document.getElementById('saleSeller').value,
-          invoiceId: makeInvoiceId(), invoiceNo: nextInvoiceNo(), date: new Date().toISOString()
-        };
-        bumpInvSeq(quickSale.invoiceNo);
-        state.sales.unshift(quickSale);
-        saveState();
-        renderAll();
-        pushAppNotification('sale','مبيعة جديدة',`${name} × 1 • ${fmtMoney(salePrice)}`,'event_sale_' + quickSale.id);
-        showToast(`تم بيع 1 × ${name} • مكسب: ${fmtMoney(profit)}`, 'success');
-      }
 
       // تعديل سعر القطعة لبيعة متسجلة: التاريخ والمخزن ما بيتغيروش
       function editSalePrice(saleId) {
@@ -7331,16 +7304,16 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           }
           return;
         }
-        if (target.closest('#invSheet') && (target.dataset.printBc || target.dataset.quickSell || target.dataset.restock || target.dataset.editProd || target.dataset.delProd)) closeInvSheet();
+        if (target.closest('#invSheet') && (target.dataset.printBc || target.dataset.restock || target.dataset.editProd || target.dataset.delProd)) closeInvSheet();
         if (target.dataset.close) closeModal(target.dataset.close);
         if (target.dataset.posCat) { posCategory = target.dataset.posCat; renderPos(); }
         if (target.dataset.pay) setPaymentMethod(target.dataset.pay);
         if (target.dataset.addBasket) addToBasket(target.dataset.addBasket);
         if (target.dataset.pick) {
-          const { pid, pick, mode } = target.dataset;
+          const { pid, pick } = target.dataset;
           closeModal('variantModal');
-          if (mode === 'quick') quickSellOne(pid, pick);
-          else { addToBasket(pid, pick); document.getElementById('posBarcodeInput').focus(); }
+          addToBasket(pid, pick);
+          document.getElementById('posBarcodeInput').focus();
         }
         if (target.dataset.basketRm) { basket = basket.filter(x => x.key !== target.dataset.basketRm); renderBasket(); }
         if (target.dataset.basketDec) {
@@ -7363,7 +7336,6 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         }
         if (target.dataset.editProd) openEditProductModal(target.dataset.editProd);
         if (target.dataset.restock) { const rid = target.dataset.restock; requireInventoryAccess(() => openRestockModal(rid)); }
-        if (target.dataset.quickSell) quickSellOne(target.dataset.quickSell);
         if (target.dataset.editSale) editSalePrice(target.dataset.editSale);
         if (target.dataset.refundSale) openReturnQty(target.dataset.refundSale);
         if (target.dataset.delExp) {
@@ -7572,7 +7544,17 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       document.getElementById('prodSale').addEventListener('input', updateProfitPreview);
       document.getElementById('btnConfirmRestock').addEventListener('click', confirmRestock);
       document.getElementById('btnConfirmSale').addEventListener('click', confirmSale);
-      document.getElementById('btnClearBasket').addEventListener('click', () => { basket = []; document.getElementById('discountValue').value = ''; renderBasket(); });
+      // v96: التفريغ بيسأل الأول لما يكون في الفاتورة حاجة — عشان مايتفرغش بالغلط
+      document.getElementById('btnClearBasket').addEventListener('click', () => {
+        if (!basket.length) { showToast('الفاتورة فاضية أصلاً.', 'error'); return; }
+        const pieces = basket.reduce((n, i) => n + i.qty, 0);
+        askConfirm('تفريغ الفاتورة', `متأكد إنك عايز تفرّغ الفاتورة؟ فيها ${pieces} قطعة، وهتتشال كلها.`, () => {
+          basket = [];
+          document.getElementById('discountValue').value = '';
+          renderBasket();
+          showToast('اتفرغت الفاتورة.', 'success');
+        });
+      });
       document.getElementById('btnAddExpense').addEventListener('click', addExpense);
 
       ['bcSize', 'bcShowShop', 'bcShowName', 'bcShowPrice'].forEach(id => {
@@ -7581,10 +7563,11 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       document.getElementById('btnDoPrintBarcode').addEventListener('click', doPrintBarcodes);
 
       document.getElementById('btnConfirmAction').addEventListener('click', () => {
+        // v96: بناخد الدالة قبل الإغلاق — الإغلاق بيصفّي التأكيد المعلّق
+        const fn = pendingConfirm;
         closeModal('confirmModal');
-        if (typeof pendingConfirm === 'function') {
-          const fn = pendingConfirm; pendingConfirm = null; fn();
-        }
+        pendingConfirm = null;
+        if (typeof fn === 'function') fn();
       });
 
       document.getElementById('btnClearDemo').addEventListener('click', () => {
@@ -7673,13 +7656,18 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       document.querySelectorAll('.modal-backdrop').forEach(bd => {
         bd.addEventListener('click', (e) => { if (e.target === bd) closeModal(bd.id); });
       });
-      // Esc يقفل نافذة الفاتورة على الكمبيوتر.
+      // v96: Escape بيقفل النوافذ المفتوحة بس (آخر واحدة اتفتحت الأول)،
+      // وعمره ما يمسح الفاتورة ولا يشيل منها سطر. التفريغ بس من زرار «تفريغ» وبعد تأكيد.
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        const modal = document.getElementById('invoiceModal');
-        if (!modal || !modal.classList.contains('open')) return;
-        e.preventDefault();
-        closeModal('invoiceModal');
+        const open = [...document.querySelectorAll('.modal-backdrop.open')];
+        if (open.length) {
+          e.preventDefault();
+          closeModal(open[open.length - 1].id);
+          return;
+        }
+        if (creditSheetId) { closeCreditSheet(); return; }
+        if (invSheetPid) { closeInvSheet(); return; }
       });
 
       setupNotificationCenter();
@@ -8045,13 +8033,26 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
   /* موبايل: مساحة كافية تحت آخر محتوى عشان شريط الإجمالي الثابت ما يغطيش حاجة */
   @media (max-width:700px){
     html body, html body:has(#goBill.show){ padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)) !important; }
-    /* أهداف اللمس: كل زرار بيتلمس بإصبع أكبر من 40 بكسل */
+    #goBill.show{ padding:15px 13px !important; }
+  }
+  /* أهداف اللمس: من 1024 وانت نازل (تليفون بالطول أو بالعرض، وتابلت) كل زرار 40 بكسل أو أكتر */
+  @media (max-width:1024px){
     html body .nav-tabs .tab-btn, html body #btnOps{ min-height:44px !important; }
+    html body .pay-methods .pay-btn{ min-height:44px !important; }
+    html body #btnScanAdd, html body #btnClearBasket, html body #btnAddPurchase, html body #btnAddCustomer{ min-height:40px !important; }
+    html body .btn.btn-sm{ min-height:40px !important; }
     .chip{ min-height:42px !important; display:inline-flex !important; align-items:center !important; }
     .pay-btn{ min-height:44px !important; }
     .qty-box button{ min-width:40px !important; min-height:40px !important; font-size:18px !important; line-height:1 !important; }
     #basketList .btn-danger{ min-width:40px !important; min-height:40px !important; font-size:16px !important; }
-    #goBill.show{ padding:15px 13px !important; }
+  }
+  /* أي جهاز بيتلمس بالإصبع (حتى في الوضع الأفقي أو التابلت): نفس مقاسات اللمس */
+  @media (pointer: coarse){
+    .nav-tabs .tab-btn{ min-height:44px !important; }
+    .chip{ min-height:42px !important; display:inline-flex !important; align-items:center !important; }
+    .pay-btn{ min-height:44px !important; }
+    .qty-box button{ min-width:40px !important; min-height:40px !important; font-size:18px !important; line-height:1 !important; }
+    #basketList .btn-danger{ min-width:40px !important; min-height:40px !important; }
   }
   /* منع الهايلايت الرمادي ومنع زوم الدبل تاتش على الأزرار */
   button, a, .chip, .tab-btn, .pay-btn, .qty-box button, label{

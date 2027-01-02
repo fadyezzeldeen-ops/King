@@ -4038,6 +4038,11 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       }
 
       function saveState() {
+        // v92: أول ما يتحفظ أي سجل حقيقي، البيانات مابقتش تجريبية — قبل كده كانت
+        // البيعات اللي بتتعمل على أصناف العرض ما تترفعش للسحابة خالص.
+        if (state.isDemo && ((state.sales || []).length || (state.expenses || []).length || (state.purchases || []).length
+          || (state.payments || []).length || (state.returns || []).length || (state.closings || []).length
+          || (state.supplierPayments || []).length)) state.isDemo = false;
         state.updatedAt = Date.now();
         changeSeq++;
         if (!dirtySince) dirtySince = Date.now();
@@ -4591,12 +4596,26 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       }
       function customerById(id) { return (state.customers || []).find(c => c.id === id) || null; }
 
+      // البيعة الأصلية لأي مرتجع: السجلات الجديدة فيها saleId، والقديمة رقمها جوه الـ id
+      function saleIdOfReturn(r) {
+        if (r && r.saleId) return r.saleId;
+        const m = /^r_(s_[^_]+_[0-9]+)_/.exec(String((r && r.id) || ''));
+        return m ? m[1] : '';
+      }
       // الرصيد = فواتير الآجل − مرتجعات الآجل − المدفوعات (بيتحسب من السجلات نفسها، مفيش رقم مخزّن يغلط)
+      // v92: المرتجع الجزئي بيقلّل إجمالي سطره في state.sales، فمايتخصمش تاني هنا.
+      // بنخصم بس المرتجع اللي بيعته اتشالت خالص (مرتجع كامل) أو مش موجودة.
       function customerBalance(id) {
-        const credit = (list) => (list || []).filter(x => x.customerId === id && (x.payment || '') === 'آجل')
+        const liveSaleIds = new Set(state.sales.map(x => x.id));
+        const creditSales = (state.sales || []).filter(x => x.customerId === id && (x.payment || '') === 'آجل')
           .reduce((t, x) => t + (Number(x.total) || 0), 0);
+        const creditReturns = (state.returns || []).filter(x => {
+          if (x.customerId !== id || (x.payment || '') !== 'آجل') return false;
+          const sid = saleIdOfReturn(x);
+          return !sid || !liveSaleIds.has(sid);
+        }).reduce((t, x) => t + (Number(x.total) || 0), 0);
         const paid = (state.payments || []).filter(p => p.customerId === id).reduce((t, p) => t + (Number(p.amount) || 0), 0);
-        return Math.round((credit(state.sales) - credit(state.returns) - paid) * 100) / 100;
+        return Math.round((creditSales - creditReturns - paid) * 100) / 100;
       }
       function totalCreditOwed() {
         return Math.round((state.customers || []).reduce((t, c) => t + Math.max(0, customerBalance(c.id)), 0) * 100) / 100;
@@ -5072,7 +5091,13 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           const p = state.products.find(x => x.id === l.productId);
           if (!p) return;
           const models = vList(p);
-          changeStock(p, models.length ? models[0].id : '', l.qty);
+          if (!models.length) { changeStock(p, '', l.qty); return; }
+          // v92: الشراء مابيسألش على الموديل، فبدل ما الكمية تتحط على أول موديل بالغلط
+          // بندخلها في موديل واضح اسمه «بدون موديل» ويتوزع بعدين من تاب المخزن.
+          const holder = models.find(v => v.name === 'بدون موديل');
+          let vid = holder ? holder.id : newVid();
+          if (!holder) p.variants = { ...p.variants, [vid]: { name: 'بدون موديل', qty: 0, n: models.length } };
+          changeStock(p, vid, l.qty);
         });
         state.purchases = (state.purchases || []).concat([record]);
         saveState();
@@ -5235,8 +5260,14 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const entries = [];
         (state.sales || []).filter(x => x.customerId === c.id && (x.payment || '') === 'آجل')
           .forEach(x => entries.push({ kind: 'sale', date: x.date, amount: Number(x.total) || 0, label: x.name, qty: x.qty }));
-        (state.returns || []).filter(x => x.customerId === c.id && (x.payment || '') === 'آجل')
-          .forEach(x => entries.push({ kind: 'return', date: x.date, amount: -(Number(x.total) || 0), label: 'مرتجع: ' + x.name }));
+        // v92: المرتجع الجزئي مخصوم أصلاً من إجمالي سطره في الفواتير، فمايتعرضش تاني هنا
+        // (كان بيخلي مجموع الحركات أقل من الرصيد الظاهر). المرتجع الكامل بس هو اللي بيتسجل حركة.
+        const liveSaleIdsSheet = new Set(state.sales.map(x => x.id));
+        (state.returns || []).filter(x => {
+          if (x.customerId !== c.id || (x.payment || '') !== 'آجل') return false;
+          const sid = saleIdOfReturn(x);
+          return !sid || !liveSaleIdsSheet.has(sid);
+        }).forEach(x => entries.push({ kind: 'return', date: x.date, amount: -(Number(x.total) || 0), label: 'مرتجع: ' + x.name }));
         (state.payments || []).filter(p => p.customerId === c.id)
           .forEach(p => entries.push({ kind: 'payment', date: p.date, amount: -(Number(p.amount) || 0), label: 'سداد ' + (p.method || 'كاش') + (p.note ? ' — ' + p.note : '') }));
         entries.sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -5437,10 +5468,10 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
           `<button class="chip ${posCategory === c ? 'active' : ''}" data-pos-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
         ).join('');
 
-        const q = (document.getElementById('posSearch').value || '').trim().toLowerCase();
+        const q = normalizeDigits(document.getElementById('posSearch').value || '').trim().toLowerCase();
         const filtered = state.products.filter(p => {
           const matchCat = posCategory === 'الكل' || p.category === posCategory;
-          const matchQ = !q || p.name.toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q);
+          const matchQ = !q || normalizeDigits(p.name).toLowerCase().includes(q) || normalizeDigits(p.code || '').toLowerCase().includes(q);
           return matchCat && matchQ;
         });
 
@@ -5853,7 +5884,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         renderMonthReport();
         const cls = filterByDate(state.closings || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
         document.getElementById('closingsLog').innerHTML = '<h3 class="card-title">تقفيلات اليومية (' + cls.length + ')</h3>' +
-          cls.map(c => `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;">${fmtDate(c.date)}<br>عد: ${fmtMoney(c.counted)} • فكة: ${fmtMoney(c.float)} • المفروض كاش: ${fmtMoney(c.expected)}<br>مبيعات كاش: ${fmtMoney(c.cashSales || c.expected + (c.cashExpenses || 0))} • مصروفات: ${fmtMoney(c.cashExpenses || 0)} • عدد البيعات: ${Number(c.salesCount)||0}<br><strong style="color:${c.diff < 0 ? 'var(--red)' : 'var(--green)'}">${c.diff < 0 ? 'عجز ' + fmtMoney(-c.diff) : c.diff > 0 ? 'زيادة ' + fmtMoney(c.diff) : 'مظبوط'}</strong>${(c.expensesSnapshot||[]).length ? `<details style="margin-top:6px;"><summary>تفاصيل المصروفات وقت التقفيل (${c.expensesSnapshot.length})</summary>${c.expensesSnapshot.map(e=>`<div>${escapeHtml(e.title)} — ${fmtMoney(e.amount)}</div>`).join('')}</details>` : ''}${(c.reducedSalesSnapshot||[]).length ? `<details style="margin-top:6px;color:var(--red);"><summary>مبيعات عليها خصم/تخفيض (${c.reducedSalesSnapshot.length})</summary>${c.reducedSalesSnapshot.map(x=>`<div>${escapeHtml(x.name)}: المسجل ${fmtMoney(x.listPrice||0)} / البيع ${fmtMoney(x.salePrice||0)} / خصم ${fmtMoney(x.discount||0)}</div>`).join('')}</details>` : ''}</div>`).join('');
+          cls.map(c => `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;">${fmtDate(c.date)}<br>عد: ${fmtMoney(c.counted)} • فكة: ${fmtMoney(c.float)} • المفروض كاش: ${fmtMoney(c.expected)}<br>مبيعات كاش: ${fmtMoney(c.cashSales || c.expected + (c.cashExpenses || 0))} • مصروفات: ${fmtMoney(c.cashExpenses || 0)} • عدد البيعات: ${Number(c.salesCount)||0}${Number(c.cashPurchases) > 0 ? `<br>شراء كاش: ${fmtMoney(c.cashPurchases)}` : ''}${Number(c.cashSupplierPays) > 0 ? ` • دفعات موردين كاش: ${fmtMoney(c.cashSupplierPays)}` : ''}${Number(c.oldCashReturns) > 0 ? ` • مرتجع كاش: ${fmtMoney(c.oldCashReturns)}` : ''}<br><strong style="color:${c.diff < 0 ? 'var(--red)' : 'var(--green)'}">${c.diff < 0 ? 'عجز ' + fmtMoney(-c.diff) : c.diff > 0 ? 'زيادة ' + fmtMoney(c.diff) : 'مظبوط'}</strong>${(c.expensesSnapshot||[]).length ? `<details style="margin-top:6px;"><summary>تفاصيل المصروفات وقت التقفيل (${c.expensesSnapshot.length})</summary>${c.expensesSnapshot.map(e=>`<div>${escapeHtml(e.title)} — ${fmtMoney(e.amount)}</div>`).join('')}</details>` : ''}${(c.reducedSalesSnapshot||[]).length ? `<details style="margin-top:6px;color:var(--red);"><summary>مبيعات عليها خصم/تخفيض (${c.reducedSalesSnapshot.length})</summary>${c.reducedSalesSnapshot.map(x=>`<div>${escapeHtml(x.name)}: المسجل ${fmtMoney(x.listPrice||0)} / البيع ${fmtMoney(x.salePrice||0)} / خصم ${fmtMoney(x.discount||0)}</div>`).join('')}</details>` : ''}</div>`).join('');
         const rets = filterByDate(state.returns || [], document.getElementById('salesDateFilter').value || 'today', document.getElementById('salesMonthPicker').value);
         document.getElementById('returnsLog').innerHTML = '<h3 class="card-title">سجل المرتجعات (' + rets.length + ')</h3>' +
           rets.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><strong>${escapeHtml(r.name)} × ${r.qty}</strong> • ${fmtMoney(r.total)} • ${escapeHtml(r.payment)}<br>اترجع: ${fmtDate(r.date)} | اتباع: ${fmtDate(r.saleDate)}</div>`).join('');
@@ -6472,12 +6503,19 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
       }
 
       // Scanner / Code entry
+      // v92: الأرقام العربية والهندية بتتحول لأرقام إنجليزي قبل أي مطابقة كود،
+      // عشان لو الكيبورد عربي أو الباركود اتكتب عربي الصنف يتلاقى.
+      function normalizeDigits(str) {
+        return String(str == null ? '' : str)
+          .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+          .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+      }
       function handleBarcodeSubmit() {
         const input = document.getElementById('posBarcodeInput');
-        const code = input.value.trim().toLowerCase();
+        const code = normalizeDigits(input.value).trim().toLowerCase();
         if (!code) return;
-        const match = state.products.find(p => (p.code || '').trim().toLowerCase() === code) ||
-          state.products.find(p => p.name.trim().toLowerCase() === code);
+        const match = state.products.find(p => normalizeDigits(p.code || '').trim().toLowerCase() === code) ||
+          state.products.find(p => normalizeDigits(p.name).trim().toLowerCase() === code);
         if (!match) {
                     showToast(`مفيش صنف بالكود "${input.value.trim()}"`, 'error');
           input.select();
@@ -6801,7 +6839,21 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const from = d && !d.closed ? new Date(d.at) : new Date(new Date().setHours(0, 0, 0, 0));
         const start = Math.max(+from, ...(state.closings || []).map(c => +new Date(c.date)));
         const used = [...state.sales.map(s => [s.date, s.invoiceNo]), ...(state.returns || []).map(r => [r.saleDate, r.invoiceNo])];
-        return used.reduce((max, [date, no]) => +new Date(date) > start ? Math.max(max, Number(no) || 0) : max, invoicesBetween(start, Date.now())) + 1;
+        const fromData = used.reduce((max, [date, no]) => +new Date(date) > start ? Math.max(max, Number(no) || 0) : max, invoicesBetween(start, Date.now())) + 1;
+        return Math.max(fromData, invSeq() + 1);
+      }
+
+      // v92: أعلى رقم فاتورة اتطبع في الوردية الحالية (محفوظ على الجهاز).
+      // لو رجّعت نسخة قديمة أو البيانات اتصفّرت، الأرقام بتكمل من فوق آخر رقم مطبوع مش من الأول.
+      function invSeq() {
+        try {
+          const o = JSON.parse(localStorage.getItem('kos_inv_seq') || 'null');
+          if (o && Number(o.start) === Number(shiftStart())) return Number(o.last) || 0;
+        } catch (e) {}
+        return 0;
+      }
+      function bumpInvSeq(n) {
+        try { localStorage.setItem('kos_inv_seq', JSON.stringify({ start: Number(shiftStart()), last: Math.max(Number(n) || 0, invSeq()) })); } catch (e) {}
       }
 
       function makeInvoiceId() {
@@ -6842,14 +6894,26 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const nowIso = new Date().toISOString();
         const invoiceId = makeInvoiceId();
         const invoiceNo = nextInvoiceNo();
+        bumpInvSeq(invoiceNo);
         const createdSales = [];
 
-        basket.forEach(item => {
+        // v92: تقريب الخصم على السطور ممكن يفرق قرش أو اتنين عن إجمالي الفاتورة،
+        // فبنحط الباقي على آخر سطر عشان مجموع السطور = إجمالي الفاتورة بالظبط.
+        const lineNets = basket.map(item => {
+          const itemSub = item.salePrice * item.qty;
+          const share = t.subTotal > 0 ? (itemSub / t.subTotal) * t.discountAmt : 0;
+          return Math.round((itemSub - share) * 100) / 100;
+        });
+        const linesSum = Math.round(lineNets.reduce((a, b) => a + b, 0) * 100) / 100;
+        const remainder = Math.round((t.netTotal - linesSum) * 100) / 100;
+        if (remainder !== 0 && lineNets.length) lineNets[lineNets.length - 1] = Math.round((lineNets[lineNets.length - 1] + remainder) * 100) / 100;
+
+        basket.forEach((item, lineIdx) => {
           const p = state.products.find(x => x.id === item.id);
           changeStock(p, item.vid, -item.qty);
           const itemSub = item.salePrice * item.qty;
           const itemShareDiscount = t.subTotal > 0 ? (itemSub / t.subTotal) * t.discountAmt : 0;
-          const itemNetTotal = Math.round((itemSub - itemShareDiscount) * 100) / 100;
+          const itemNetTotal = lineNets[lineIdx];
           const unitCost = saleUnitCost(p, item.vid);
           const itemProfit = Math.round((itemNetTotal - unitCost * item.qty) * 100) / 100;
           const saleRecord = {
@@ -6886,14 +6950,17 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         changeStock(p, vid, -1);
         const salePrice = Number(p.sale) || 0;
         const wholesale = Number(p.wholesale) || 0;
-        const profit = salePrice - wholesale;
+        // v92: المكسب على التكلفة الحقيقية (متوسط الشراء) زي البيع العادي، مش سعر الجملة
+        const unitCost = saleUnitCost(p, vid);
+        const profit = Math.round((salePrice - unitCost) * 100) / 100;
         const quickSale = {
           id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
           productId: p.id, name, qty: 1, ...(vid ? { variantId: vid } : {}),
-          wholesale, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
+          wholesale, cost: unitCost, salePrice, listPrice: salePrice, priceOverride: false, discount: 0,
           total: salePrice, profit, payment: 'كاش', seller: document.getElementById('saleSeller').value,
           invoiceId: makeInvoiceId(), invoiceNo: nextInvoiceNo(), date: new Date().toISOString()
         };
+        bumpInvSeq(quickSale.invoiceNo);
         state.sales.unshift(quickSale);
         saveState();
         renderAll();
@@ -6916,9 +6983,11 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (price === Number(cur.salePrice)) return;
         const qty = Number(cur.qty);
         const total = Math.max(0, Math.round((price * qty - (Number(cur.discount) || 0)) * 100) / 100);
+        // v92: التكلفة الحقيقية المسجلة وقت البيع (ولو مش موجودة نرجع لسعر الجملة)
+        const unitCost = Number.isFinite(Number(cur.cost)) ? Number(cur.cost) : (Number(cur.wholesale) || 0);
         state.sales[i] = {
-          ...cur, salePrice: price, total,
-          profit: Math.round((total - (Number(cur.wholesale) || 0) * qty) * 100) / 100,
+          ...cur, salePrice: price, total, cost: unitCost,
+          profit: Math.round((total - unitCost * qty) * 100) / 100,
           priceOverride: price < (Number(cur.listPrice) || 0),
           editedFrom: cur.editedFrom ?? cur.salePrice
         };
@@ -6953,7 +7022,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
             changeStock(p, vid, q);
           }
           const returnRecord = {
-            id: 'r_' + cur.id + '_' + Date.now().toString(36), name: cur.name, qty: q, total: refundTotal,
+            id: 'r_' + cur.id + '_' + Date.now().toString(36), saleId: cur.id, name: cur.name, qty: q, total: refundTotal,
             profit: refundProfit, payment: cur.payment || 'كاش', saleDate: cur.date, invoiceNo: cur.invoiceNo || 0,
             date: new Date().toISOString(), partial: !isFull, note: note || '',
             ...(cur.customerId ? { customerId: cur.customerId, customerName: cur.customerName || '' } : {})
@@ -7258,7 +7327,7 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         if (target.dataset.restock) { const rid = target.dataset.restock; requireInventoryAccess(() => openRestockModal(rid)); }
         if (target.dataset.quickSell) quickSellOne(target.dataset.quickSell);
         if (target.dataset.editSale) editSalePrice(target.dataset.editSale);
-        if (target.dataset.refundSale) refundSale(target.dataset.refundSale);
+        if (target.dataset.refundSale) openReturnQty(target.dataset.refundSale);
         if (target.dataset.delExp) {
           const id = target.dataset.delExp;
           requireInventoryAccess(() => {
@@ -7675,14 +7744,25 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
         const cashSales = sum(todaySales.filter(x => (x.payment || 'كاش') === 'كاش'), 'total');
         const cashPayments = cashFromPayments(inShift(state.payments || []));
         const cashExpenses = sum(todayExpenses, 'amount');
-        // فلوس مرتجع النهارده لبيعة من يوم قديم خرجت من الدرج
+        // v92: الفلوس اللي خرجت من الدرج غير المصروفات:
+        // شراء اتدفع كاش وقت الشراء، ودفعات موردين كاش، ومرتجع كاش لبيعة مش محسوبة في مبيعات الوردية.
+        const cashPurchases = sum(inShift(state.purchases || []).filter(x => (x.method || 'كاش') === 'كاش'), 'paid');
+        const cashSupplierPays = cashFromPayments(inShift(state.supplierPayments || []));
         const start = shiftStart();
-        const oldCashReturns = sum(inShift(state.returns).filter(x => new Date(x.saleDate) < start && (x.payment || 'كاش') === 'كاش'), 'total');
-        const expected = cashSales + cashPayments - cashExpenses - oldCashReturns;
+        const liveSaleIds = new Set(state.sales.map(s => s.id));
+        // مرتجع كاش بيخرج من الدرج لو البيعة الأصلية اتشالت خالص، أو اتباعت في وردية قديمة.
+        // المرتجع الجزئي لبيعة لسه في الوردية مخصوم أصلاً من مبيعاتها، فمايتخصمش تاني.
+        const oldCashReturns = sum(inShift(state.returns).filter(x => {
+          if ((x.payment || 'كاش') !== 'كاش') return false;
+          const sid = saleIdOfReturn(x);
+          if (sid && !liveSaleIds.has(sid)) return true;
+          return new Date(x.saleDate) < start;
+        }), 'total');
+        const expected = cashSales + cashPayments - cashExpenses - cashPurchases - cashSupplierPays - oldCashReturns;
         const diff = Math.round((counted - float - expected) * 100) / 100;
         (state.closings = state.closings || []).unshift({
           id: 'c_' + Date.now(), date: new Date().toISOString(), counted, float, expected, diff,
-          cashSales, cashExpenses, oldCashReturns, salesCount: todaySales.length,
+          cashSales, cashExpenses, cashPurchases, cashSupplierPays, oldCashReturns, salesCount: todaySales.length,
           discountTotal: sum(todaySales, 'discount'),
           expensesSnapshot: todayExpenses.map(x => ({ title: x.title, category: x.category, amount: Number(x.amount)||0, date: x.date })),
           reducedSalesSnapshot: todaySales.filter(x => Number(x.discount)>0 || x.priceOverride || (Number(x.listPrice)>0 && Number(x.salePrice)<Number(x.listPrice))).map(x => ({ name:x.name, qty:x.qty, listPrice:x.listPrice, salePrice:x.salePrice, discount:x.discount, total:x.total, date:x.date }))
@@ -7923,6 +8003,18 @@ body.invoice-locked{ overflow:hidden!important; overscroll-behavior:none; }
     }
   }
   </style>
+  <style id="v92-long-names">
+  /* اسم الصنف الطويل بيتقصّر على 3 سطور في الكارت بدل ما يطوّل الكارت ويبوّظ الشبكة */
+  .pos-item .pos-name{
+    display:-webkit-box !important;
+    -webkit-line-clamp:3;
+    -webkit-box-orient:vertical;
+    overflow:hidden !important;
+    max-height:4.2em;
+    overflow-wrap:anywhere;
+  }
+  </style>
+
   <style id="v89-laptop-tabs">
   /* لاب: الـ 11 تاب في صف واحد من غير سكرول ومن غير قص. الموبايل زي ما هو. */
   /* أصغر من كده شوية (لابتوب صغير أو ويندوز بتكبير ١٢٥٪): خطوة أصغر تاني */
